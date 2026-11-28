@@ -42,6 +42,8 @@ interface Details {
   trailer_key: string | null
   cast: CastMember[]
   seasons?: SeasonInfo[]
+  original_language?: string | null
+  next_episode?: { season: number; episode: number; air_date: string | null; name: string | null } | null
 }
 
 const POSTER_BASE_URL = 'https://image.tmdb.org/t/p/w400'
@@ -197,7 +199,14 @@ export default function MovieDetail({ movie, onRate, onClose }: MovieDetailProps
               {details?.overview && <p className="max-w-prose leading-relaxed text-ink-muted">{details.overview}</p>}
 
               {movie.media_type === 'tv' && user && status && details?.seasons && details.seasons.length > 0 && (
-                <SeriesTracker series={movie} seasons={details.seasons} movieId={status.movieId} details={details} />
+                <SeriesTracker
+                  series={movie}
+                  seasons={details.seasons}
+                  movieId={status.movieId}
+                  details={details}
+                  nextEpisode={details.next_episode ?? null}
+                  isAnime={details.original_language === 'ja' && (details.genres ?? []).includes('Animation')}
+                />
               )}
 
               {details && (details.cast?.length ?? 0) > 0 && (

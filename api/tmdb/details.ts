@@ -72,6 +72,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       runtime_minutes: null,
       episode_run_time: avgEpisodeRuntime,
       number_of_episodes: data.number_of_episodes ?? null,
+      original_language: data.original_language ?? null,
+      next_episode: data.next_episode_to_air
+        ? {
+            season: data.next_episode_to_air.season_number,
+            episode: data.next_episode_to_air.episode_number,
+            air_date: data.next_episode_to_air.air_date || null,
+            name: data.next_episode_to_air.name || null,
+          }
+        : null,
       seasons: (data.seasons || []).map((s: any) => ({
         season_number: s.season_number,
         name: s.name || `Season ${s.season_number}`,

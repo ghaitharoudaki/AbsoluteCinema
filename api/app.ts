@@ -619,6 +619,14 @@ const saveRating: Handler = async ({ user, body }) => {
   return { id: ratingId }
 }
 
+/** Still watching a series and not ready to rate: tick episodes through a season without logging a rating. */
+const seriesProgress: Handler = async ({ user, body }) => {
+  const movieId = uuid(body.movie_id, 'movie_id')
+  const throughSeason = optInt(body.through_season, 'through_season')
+  if (throughSeason !== null && throughSeason >= 1) await markSeriesWatched(user.id, movieId, throughSeason)
+  return { status: 'saved' }
+}
+
 /**
  * Ticks off a series' aired episodes (all, or seasons 1..throughSeason) using TMDB's season list.
  * Episodes already ticked stay as they are; unaired episodes are skipped. Best effort: a TMDB hiccup
@@ -1289,6 +1297,7 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ['GET', /^home$/, home],
   ['GET', /^social$/, social],
   ['GET', /^recommendations$/, recommendations],
+  ['PUT', /^series-progress$/, seriesProgress],
   ['GET', /^discover\/(trending-movies|trending-tv|top-movies|top-tv|award-movies|award-tv|because)$/, discoverList],
   ['GET', /^people$/, searchPeople],
   ['GET', /^notifications$/, notifications],

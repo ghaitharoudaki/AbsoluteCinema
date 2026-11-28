@@ -13,6 +13,7 @@ import {
   type EpisodeRef,
   type SeasonInfo,
 } from '../lib/episodes'
+import { absoluteNumber, earlierUnwatched, loadFillerGuide, type FillerGuide } from '../lib/anime'
 
 interface SeriesTrackerProps {
   series: SearchResult
@@ -20,12 +21,46 @@ interface SeriesTrackerProps {
   /** Database id if the series is already stored; created on first tick otherwise. */
   movieId: string | null
   details: Parameters<typeof ensureMovieInDb>[1]
+  /** From TMDB: the next scheduled episode, if any. */
+  nextEpisode?: { season: number; episode: number; air_date: string | null; name: string | null } | null
+  /** Japanese animation: load the filler guide from Jikan. */
+  isAnime?: boolean
 }
 
 const today = () => new Date().toISOString().slice(0, 10)
 
 /** Season checklist: tick episodes, mark a season, see progress and what's next. */
-export default function SeriesTracker({ series, seasons, movieId: initialMovieId, details }: SeriesTrackerProps) {
+export default function SeriesTracker({ series, seasons, movieId: initialMovieId, details, nextEpisode = null, isAnime = false }: SeriesTrackerProps) {
+  const [guide, setGuide] = useState<FillerGuide | null>(null)
+  const [guideState, setGuideState] = useState<'idle' | 'loading' | 'ready' | 'none'>('idle')
+  const [hideFiller, setHideFiller] = useState(false)
+  // After ticking one episode with gaps before it: offer to tick those too.
+  const [catchUp, setCatchUp] = useState<{ refs: EpisodeRef[]; label: string } | null>(null)
+
+  useEffect(() => {
+    if (!isAnime) return
+    let cancelled = false
+    setGuideState('loading')
+    const year = series.release_year ? Number(series.release_year) : null
+    loadFillerGuide(series.tmdb_id, series.title, seasons, year)
+      .then((g) => {
+        if (cancelled) return
+        setGuide(g)
+        setGuideState(g && (g.filler.length > 0 || g.recap.length > 0) ? 'ready' : 'none')
+      })
+      .catch(() => !cancelled && setGuideState('none'))
+    return () => {
+      cancelled = true
+    }
+  }, [isAnime, series.tmdb_id, series.title, series.release_year, seasons])
+
+  const fillerSet = useMemo(() => new Set(guide?.filler ?? []), [guide])
+  const recapSet = useMemo(() => new Set(guide?.recap ?? []), [guide])
+  const kindOf = (seasonNumber: number, episodeNumber: number) => {
+    const abs = absoluteNumber(seasons, seasonNumber, episodeNumber)
+    if (abs === null) return null
+    return fillerSet.has(abs) ? 'Filler' : recapSet.has(abs) ? 'Recap' : null
+  }
   const [movieId, setMovieId] = useState(initialMovieId)
   const [watched, setWatched] = useState<Set<string>>(new Set())
   const [loadingWatched, setLoadingWatched] = useState(!!initialMovieId)
@@ -163,6 +198,58 @@ export default function SeriesTracker({ series, seasons, movieId: initialMovieId
         )}
       </div>
 
+      {nextEpisode?.air_date && (
+        <p className="mt-3 text-sm text-ink-muted">
+          Next episode: <strong className="text-ink">{formatEpisode({ season: nextEpisode.season, episode: nextEpisode.episode })}</strong>
+          {nextEpisode.name ? `, “${nextEpisode.name}”` : ''} on{' '}
+          <strong className="text-ink">{new Date(`${nextEpisode.air_date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</strong>
+        </p>
+      )}
+
+      {isAnime && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          {guideState === 'loading' && <span className="text-ink-muted">Checking the filler guide…</span>}
+          {guideState === 'none' && <span className="text-ink-muted">No filler guide for this one.</span>}
+          {guideState === 'ready' && guide && (
+            <>
+              <span className="text-ink-muted">
+                <strong className="text-ink tabular">{guide.filler.length}</strong> filler{guide.recap.length ? `, ${guide.recap.length} recap` : ''} episodes
+              </span>
+              <label className="flex cursor-pointer items-center gap-2 font-semibold">
+                <input type="checkbox" checked={hideFiller} onChange={(e) => setHideFiller(e.target.checked)} className="h-4 w-4 accent-[rgb(var(--brand))]" />
+                Hide fillers
+              </label>
+              <a href={`https://myanimelist.net/anime/${guide.malId}`} target="_blank" rel="noopener noreferrer" className="text-xs text-ink-muted underline-offset-2 hover:underline">
+                Source: MyAnimeList
+              </a>
+            </>
+          )}
+        </div>
+      )}
+
+      {catchUp && (
+        <div role="status" className="toast-in mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-brand/40 bg-brand/10 px-3.5 py-2.5 text-sm">
+          <span className="min-w-0 flex-1">
+            Mark the <strong className="tabular">{catchUp.refs.length}</strong> unwatched {catchUp.refs.length === 1 ? 'episode' : 'episodes'} before {catchUp.label} as watched too?
+          </span>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => {
+              const refs = catchUp.refs
+              setCatchUp(null)
+              void update(refs, true)
+            }}
+            className="rounded-full bg-brand px-3.5 py-1.5 text-sm font-bold text-on-brand hover:bg-brand-hover disabled:opacity-60"
+          >
+            Mark them watched
+          </button>
+          <button type="button" onClick={() => setCatchUp(null)} className="rounded-full px-3 py-1.5 text-sm font-semibold text-ink-muted hover:text-ink">
+            No thanks
+          </button>
+        </div>
+      )}
+
       <p role="alert" className={error ? 'mt-3 rounded-xl bg-danger/10 px-3.5 py-2.5 text-sm text-danger' : 'sr-only'}>{error}</p>
 
       <div className="mt-3 max-h-72 overflow-y-auto pr-1">
@@ -178,6 +265,8 @@ export default function SeriesTracker({ series, seasons, movieId: initialMovieId
               const key = episodeKey(season!, episode.episode_number)
               const isWatched = watched.has(key)
               const hasAired = aired(episode)
+              const kind = kindOf(season!, episode.episode_number)
+              if (hideFiller && kind === 'Filler') return null
               return (
                 <li key={key}>
                   <label className={`flex items-center gap-3 py-2 text-sm ${hasAired ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`}>
@@ -185,13 +274,21 @@ export default function SeriesTracker({ series, seasons, movieId: initialMovieId
                       type="checkbox"
                       checked={isWatched}
                       disabled={!hasAired || saving}
-                      onChange={() => void update([{ season: season!, episode: episode.episode_number, runtime: episode.runtime }], !isWatched)}
+                      onChange={() => {
+                        void update([{ season: season!, episode: episode.episode_number, runtime: episode.runtime }], !isWatched)
+                        if (isWatched) return
+                        const gaps = earlierUnwatched(sortedSeasons, watched, season!, episode.episode_number)
+                        setCatchUp(gaps.length > 0 ? { refs: gaps, label: formatEpisode({ season: season!, episode: episode.episode_number }) } : null)
+                      }}
                       className="h-4 w-4 shrink-0 accent-[rgb(var(--brand))]"
                     />
                     <span className="w-8 shrink-0 font-semibold text-ink-muted tabular">E{episode.episode_number}</span>
                     <span className={`min-w-0 flex-1 truncate ${isWatched ? 'text-ink-muted line-through decoration-ink-muted/50' : ''}`}>
                       {episode.name || `Episode ${episode.episode_number}`}
                     </span>
+                    {kind && (
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${kind === 'Filler' ? 'bg-brand/15 text-brand' : 'bg-raised text-ink-muted'}`}>{kind}</span>
+                    )}
                     <span className="shrink-0 text-xs text-ink-muted tabular">
                       {hasAired ? episode.runtime ? `${episode.runtime}m` : '' : episode.air_date ? `Airs ${episode.air_date}` : 'Not aired'}
                     </span>

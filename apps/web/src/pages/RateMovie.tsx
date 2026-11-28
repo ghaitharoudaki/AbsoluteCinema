@@ -61,7 +61,24 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
     fetchMovieDetails(movie.tmdb_id, movie.media_type).then(setDetails)
   }, [movie])
 
+  // Still watching a series: rating is optional; without one we only save how far they are.
+  const ratingOptional = isSeries && seriesStatus === 'watching' && !existingRating
+
   const handleSubmit = async () => {
+    if (rating === null && ratingOptional) {
+      setSubmitting(true)
+      setError(null)
+      try {
+        const movieId = await ensureMovieInDb(movie, details)
+        await api('series-progress', { method: 'PUT', body: { movie_id: movieId, through_season: throughSeason ? Number(throughSeason) : null } })
+        onDone()
+      } catch (err) {
+        setError(errorMessage(err, "That didn't save. Check your connection and try again."))
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
     if (rating === null) {
       setError('Add a rating first. A rough guess is fine.')
       return
@@ -167,7 +184,7 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
       >
         <div>
           <p id="rating-label" className={fieldLabel}>
-            Your rating <span className="font-normal text-ink-muted">(required)</span>
+            Your rating <span className="font-normal text-ink-muted">{ratingOptional ? "(optional while you’re still watching)" : "(required)"}</span>
           </p>
           <StarRating value={rating} onChange={setRating} label="Your rating" />
           <p className="mt-2 text-xs text-ink-muted">Click a star, or use the arrow keys. Half stars count.</p>
@@ -336,7 +353,7 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
             disabled={submitting}
             className="rounded-full bg-brand px-6 py-2 text-sm font-bold text-on-brand transition-colors hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60"
           >
-            {submitting ? 'Saving…' : existingRating ? 'Save rating' : 'Log film'}
+            {submitting ? 'Saving…' : existingRating ? 'Save rating' : ratingOptional && rating === null ? 'Save progress' : isSeries ? 'Log series' : 'Log film'}
           </button>
         </div>
       </form>
