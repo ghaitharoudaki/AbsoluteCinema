@@ -132,6 +132,32 @@ h3 {
   scroll-snap-align: start;
 }
 
+/* One poster size everywhere: rails use the width, grids fill columns of (about) the same width */
+:root {
+  --poster-w: 144px;
+}
+@media (min-width: 640px) {
+  :root { --poster-w: 160px; }
+}
+@media (min-width: 1024px) {
+  :root { --poster-w: 200px; }
+}
+@media (min-width: 1280px) {
+  :root { --poster-w: 212px; }
+}
+.poster-card {
+  width: var(--poster-w);
+  flex-shrink: 0;
+  min-width: 0;
+}
+.poster-grid {
+  display: grid;
+  column-gap: 1rem;
+  row-gap: 1.5rem;
+  /* On a phone this is two per row; never wider than half the space */
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--poster-w), calc(50% - 0.5rem)), 1fr));
+}
+
 /* Posters lift toward the light when pointed at */
 .poster {
   transition: transform 220ms cubic-bezier(.2, .8, .2, 1), box-shadow 220ms ease;

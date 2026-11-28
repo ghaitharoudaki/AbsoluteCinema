@@ -158,11 +158,11 @@ export default function MovieShelf({
           Nothing matches “{query}”. Try a different word or switch back to All.
         </div>
       ) : movies.length > 0 ? (
-        <ul className={showGrid ? 'grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-6' : 'rail -mx-4 flex gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6'}>
+        <ul className={showGrid ? 'poster-grid' : 'rail -mx-4 flex gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6'}>
           {visibleMovies.map((movie) => {
             const rating = onEditRating ? ratings.find((item) => item.movie.id === movie.id) : undefined
             return (
-              <li key={movie.id} className={showGrid ? 'min-w-0' : 'w-[128px] shrink-0 sm:w-[144px]'}>
+              <li key={movie.id} className={showGrid ? 'min-w-0' : 'poster-card'}>
                 <button type="button" onClick={() => onMovieClick(movie)} className="group block w-full rounded-xl text-left">
                   <span className="poster relative block aspect-[2/3] overflow-hidden rounded-xl bg-raised shadow-poster">
                     {movie.poster_path ? (

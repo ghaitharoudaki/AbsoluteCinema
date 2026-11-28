@@ -9,6 +9,8 @@ import People from './pages/People'
 import AppShell from './components/AppShell'
 import Profile from './pages/Profile'
 import Import from './pages/Import'
+import NotFound from './pages/NotFound'
+import Privacy from './pages/Privacy'
 import './App.css'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -29,6 +31,7 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/privacy" element={<Privacy />} />
       <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
         <Route path="/" element={<Home />} />
         <Route path="/discover" element={<Discover />} />
@@ -36,7 +39,7 @@ function AppRoutes() {
         <Route path="/people" element={<People />} />
         <Route path="/import" element={<Import />} />
         <Route path="/profile/:username" element={<Profile />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
   )

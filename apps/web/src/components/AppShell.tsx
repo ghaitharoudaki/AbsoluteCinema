@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import NavBar from './NavBar'
 import Avatar from './Avatar'
 import { MeProvider, useMe } from '../lib/MeContext'
@@ -38,6 +38,9 @@ function ShellFrame() {
       <NavBar />
       <main id="main" tabIndex={-1} className="outline-none pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-16">
         <Outlet />
+        <footer className="mx-auto mt-16 max-w-6xl px-4 text-xs text-ink-muted sm:px-6">
+          <Link to="/privacy" className="underline-offset-2 hover:text-ink hover:underline">Privacy and cookies</Link>
+        </footer>
       </main>
       <TabBar />
     </div>

@@ -65,6 +65,12 @@ CREATE INDEX IF NOT EXISTS idx_ratings_created_at ON ratings(created_at DESC);
 ALTER TABLE ratings ADD COLUMN IF NOT EXISTS is_private BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS is_private BOOLEAN NOT NULL DEFAULT false;
 
+-- Series only: how far they got. completed = every aired episode; watching = still going; dropped = gave up.
+ALTER TABLE ratings ADD COLUMN IF NOT EXISTS series_status VARCHAR(12);
+DO $$ BEGIN
+  ALTER TABLE ratings ADD CONSTRAINT ratings_series_status_check CHECK (series_status IN ('completed', 'watching', 'dropped'));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
 -- Tier list placement. NULL = the band the score earns; set when the user drags a poster.
 ALTER TABLE ratings ADD COLUMN IF NOT EXISTS tier_override VARCHAR(1);
 ALTER TABLE ratings ADD COLUMN IF NOT EXISTS tier_rank INTEGER;

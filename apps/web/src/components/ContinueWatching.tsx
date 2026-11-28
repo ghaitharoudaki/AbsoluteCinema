@@ -85,7 +85,7 @@ export default function ContinueWatching({ refreshKey, onOpen }: { refreshKey: n
           const { movie } = card.row
           const percent = card.total ? Math.min(100, Math.round((card.watched / card.total) * 100)) : 0
           return (
-            <li key={movie.id} className="group w-[136px] shrink-0 sm:w-[150px]">
+            <li key={movie.id} className="group poster-card">
               <button
                 type="button"
                 onClick={() => onOpen({ tmdb_id: movie.tmdb_id, title: movie.title, poster_path: movie.poster_path, release_year: movie.release_year ? String(movie.release_year) : null, media_type: 'tv' })}

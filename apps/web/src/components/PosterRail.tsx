@@ -100,18 +100,18 @@ export default function PosterRail({
       </div>
 
       {loading && items.length === 0 ? (
-        <div className={layout === 'grid' ? 'grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6' : 'flex gap-4 overflow-hidden'} aria-hidden="true">
+        <div className={layout === 'grid' ? 'poster-grid' : 'flex gap-4 overflow-hidden'} aria-hidden="true">
           {Array.from({ length: layout === 'grid' ? 12 : 7 }, (_, i) => (
-            <div key={i} className={`skeleton aspect-[2/3] rounded-xl ${layout === 'grid' ? '' : 'w-[136px] shrink-0 sm:w-[150px] lg:w-[184px] xl:w-[200px]'}`} />
+            <div key={i} className={`skeleton aspect-[2/3] rounded-xl ${layout === 'grid' ? '' : 'poster-card'}`} />
           ))}
         </div>
       ) : items.length > 0 ? (
         <ul
           ref={railRef}
-          className={layout === 'grid' ? 'grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6' : 'rail -mx-4 flex gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6'}
+          className={layout === 'grid' ? 'poster-grid' : 'rail -mx-4 flex gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6'}
         >
           {items.map((item, index) => (
-            <li key={`${item.media_type}-${item.tmdb_id}-${index}`} className={`group ${layout === 'grid' ? 'min-w-0' : 'w-[136px] shrink-0 sm:w-[150px] lg:w-[184px] xl:w-[200px]'}`}>
+            <li key={`${item.media_type}-${item.tmdb_id}-${index}`} className={`group ${layout === 'grid' ? 'min-w-0' : 'poster-card'}`}>
               <button type="button" onClick={() => onOpen(toSearchResult(item))} className="block w-full rounded-xl text-left">
                 <span className="poster relative block aspect-[2/3] overflow-hidden rounded-xl bg-raised shadow-poster">
                   {item.poster_path ? (

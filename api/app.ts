@@ -403,7 +403,7 @@ const profileByUsername: Handler = async ({ user, params }) => {
           WHERE t.user_id = ${id} ORDER BY t.rank`,
       sql.query(
         `SELECT r.id, r.rating::float8 AS rating, r.description, to_char(r.watched_date, 'YYYY-MM-DD') AS watched_date,
-           COALESCE(r.date_type, 'unknown') AS date_type, r.is_private, r.tier_override, r.tier_rank, ${movieJson} AS movie
+           COALESCE(r.date_type, 'unknown') AS date_type, r.is_private, r.tier_override, r.tier_rank, r.series_status, ${movieJson} AS movie
          FROM ratings r JOIN movies m ON m.id = r.movie_id
          WHERE r.user_id = $1 AND ($2 OR NOT r.is_private) ORDER BY r.created_at DESC`,
         [id, own],
@@ -467,7 +467,7 @@ const titleStatus: Handler = async ({ user, params, url }) => {
     SELECT m.id AS movie_id,
       (SELECT json_build_object('id', r.id, 'rating', r.rating::float8, 'description', r.description,
                 'watched_date', to_char(r.watched_date, 'YYYY-MM-DD'), 'date_type', COALESCE(r.date_type, 'unknown'),
-                'is_private', r.is_private)
+                'is_private', r.is_private, 'series_status', r.series_status)
          FROM ratings r WHERE r.movie_id = m.id AND r.user_id = ${user.id}) AS rating,
       EXISTS (SELECT 1 FROM watchlist w WHERE w.movie_id = m.id AND w.user_id = ${user.id}) AS on_watchlist
     FROM movies m
@@ -493,6 +493,7 @@ const continueWatching: Handler = async ({ user }) => {
        MAX(e.watched_at) AS last_watched_at
      FROM watched_episodes e JOIN movies m ON m.id = e.movie_id
      WHERE e.user_id = $1 AND e.season_number > 0
+       AND NOT EXISTS (SELECT 1 FROM ratings r WHERE r.user_id = $1 AND r.movie_id = m.id AND r.series_status = 'dropped')
      GROUP BY m.id
      HAVING m.number_of_episodes IS NULL OR COUNT(*) < m.number_of_episodes
      ORDER BY MAX(e.watched_at) DESC
@@ -578,28 +579,87 @@ const saveRating: Handler = async ({ user, body }) => {
   const watchedDate = optDate(body.watched_date, 'watched_date')
   const dateType = ['exact', 'release', 'unknown'].includes(String(body.date_type)) ? String(body.date_type) : 'unknown'
   const isPrivate = body.is_private === true
+  // Series only: how far they got. 'completed' ticks every aired episode; 'watching'/'dropped' can tick through a season.
+  const seriesStatus = ['completed', 'watching', 'dropped'].includes(String(body.series_status)) ? String(body.series_status) : null
+  const throughSeason = optInt(body.through_season, 'through_season')
   const sql = db()
 
+  let ratingId: string
   if (body.id) {
     const rows = await sql`
       UPDATE ratings SET rating = ${rating}, description = ${description}, watched_date = ${watchedDate},
-        date_type = ${dateType}, is_private = ${isPrivate}, updated_at = NOW()
+        date_type = ${dateType}, is_private = ${isPrivate},
+        series_status = COALESCE(${seriesStatus}, series_status), updated_at = NOW()
       WHERE id = ${uuid(body.id, 'id')} AND user_id = ${user.id}
-      RETURNING id`
+      RETURNING id, movie_id`
     if (!rows[0]) throw new HttpError(404, 'That rating no longer exists')
-    return { id: rows[0].id }
+    ratingId = rows[0].id
+    body.movie_id = rows[0].movie_id
+  } else {
+    const movieId = uuid(body.movie_id, 'movie_id')
+    const inserted = await sql`
+      INSERT INTO ratings (user_id, movie_id, rating, description, watched_date, date_type, is_private, series_status)
+      VALUES (${user.id}, ${movieId}, ${rating}, ${description}, ${watchedDate}, ${dateType}, ${isPrivate}, ${seriesStatus})
+      ON CONFLICT (user_id, movie_id) DO NOTHING
+      RETURNING id`
+    if (!inserted[0]) throw new HttpError(409, 'You already logged this title', 'already_rated')
+    // Logging a title takes it off the watchlist: it's been watched now.
+    await sql`DELETE FROM watchlist WHERE user_id = ${user.id} AND movie_id = ${movieId}`
+    ratingId = inserted[0].id
   }
 
-  const movieId = uuid(body.movie_id, 'movie_id')
-  const inserted = await sql`
-    INSERT INTO ratings (user_id, movie_id, rating, description, watched_date, date_type, is_private)
-    VALUES (${user.id}, ${movieId}, ${rating}, ${description}, ${watchedDate}, ${dateType}, ${isPrivate})
-    ON CONFLICT (user_id, movie_id) DO NOTHING
-    RETURNING id`
-  if (!inserted[0]) throw new HttpError(409, 'You already logged this title', 'already_rated')
-  // Logging a title takes it off the watchlist: it's been watched now.
-  await sql`DELETE FROM watchlist WHERE user_id = ${user.id} AND movie_id = ${movieId}`
-  return { id: inserted[0].id }
+  if (seriesStatus === 'completed') await markSeriesWatched(user.id, String(body.movie_id), null)
+  else if (seriesStatus && throughSeason !== null && throughSeason >= 1) await markSeriesWatched(user.id, String(body.movie_id), throughSeason)
+  return { id: ratingId }
+}
+
+/**
+ * Ticks off a series' aired episodes (all, or seasons 1..throughSeason) using TMDB's season list.
+ * Episodes already ticked stay as they are; unaired episodes are skipped. Best effort: a TMDB hiccup
+ * never fails the rating itself.
+ */
+async function markSeriesWatched(userId: string, movieId: string, throughSeason: number | null) {
+  const apiKey = process.env.TMDB_API_KEY
+  if (!apiKey || !UUID.test(movieId)) return
+  const sql = db()
+  const found = await sql`SELECT tmdb_id FROM movies WHERE id = ${movieId} AND media_type = 'tv'`
+  if (!found[0]?.tmdb_id) return
+  try {
+    const res = await fetch(`${TMDB}/tv/${found[0].tmdb_id}?api_key=${apiKey}`, { signal: AbortSignal.timeout(6000) })
+    if (!res.ok) return
+    const data = (await res.json()) as {
+      seasons?: { season_number: number; episode_count: number }[]
+      episode_run_time?: number[]
+      number_of_episodes?: number
+      last_episode_to_air?: { season_number: number; episode_number: number; runtime?: number | null } | null
+    }
+    const last = data.last_episode_to_air
+    const runtime = data.episode_run_time?.[0] ?? last?.runtime ?? null
+    const seasons: number[] = []
+    const numbers: number[] = []
+    for (const season of data.seasons ?? []) {
+      const n = season.season_number
+      if (n < 1 || (throughSeason !== null && n > throughSeason)) continue
+      if (last && n > last.season_number) continue
+      const count = last && n === last.season_number ? Math.min(season.episode_count, last.episode_number) : season.episode_count
+      for (let e = 1; e <= count && seasons.length < 5000; e++) {
+        seasons.push(n)
+        numbers.push(e)
+      }
+    }
+    if (seasons.length === 0) return
+    const runtimes = seasons.map(() => (runtime && runtime >= 1 && runtime <= 600 ? runtime : null))
+    await sql`
+      INSERT INTO watched_episodes (user_id, movie_id, season_number, episode_number, runtime_minutes)
+      SELECT ${userId}::uuid, ${movieId}::uuid, x.season, x.episode, x.runtime
+      FROM unnest(${seasons}::smallint[], ${numbers}::smallint[], ${runtimes}::int[]) AS x(season, episode, runtime)
+      ON CONFLICT DO NOTHING`
+    if (data.number_of_episodes) {
+      await sql`UPDATE movies SET number_of_episodes = COALESCE(number_of_episodes, ${data.number_of_episodes}) WHERE id = ${movieId}`
+    }
+  } catch (error) {
+    console.error('markSeriesWatched failed', error)
+  }
 }
 
 /** Removes one of your own ratings. Its reactions and comments go with it (ON DELETE CASCADE). */

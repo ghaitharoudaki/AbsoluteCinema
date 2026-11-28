@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { signInWithGoogle } from '../lib/api'
 
@@ -60,7 +60,7 @@ export default function Login() {
           <h2 id="signin-title" className="font-display text-4xl font-extrabold uppercase">
             Sign in
           </h2>
-          <p className="mt-3 text-ink-muted">Use your Google account. Only people in your group can see your ratings.</p>
+          <p className="mt-3 text-ink-muted">Use your Google account. Only people in your group can see your ratings. <Link to="/privacy" className="font-semibold text-brand underline-offset-2 hover:underline">What we store</Link></p>
 
           <button
             type="button"

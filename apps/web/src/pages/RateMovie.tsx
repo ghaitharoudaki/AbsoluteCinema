@@ -16,7 +16,10 @@ export interface ExistingRating {
   watched_date: string | null
   date_type: DateMode
   is_private?: boolean
+  series_status?: SeriesStatus | null
 }
+
+type SeriesStatus = 'completed' | 'watching' | 'dropped'
 
 interface RateMovieProps {
   movie: SearchResult
@@ -31,6 +34,7 @@ interface Details {
   number_of_episodes: number | null
   release_date: string | null
   genres?: string[]
+  seasons?: { season_number: number; episode_count: number }[]
 }
 
 const POSTER_BASE_URL = 'https://image.tmdb.org/t/p/w300'
@@ -43,6 +47,11 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
   const [dateMode, setDateMode] = useState<DateMode>(existingRating?.date_type ?? 'unknown')
   const [exactDate, setExactDate] = useState(existingRating?.watched_date ?? '')
   const [isPrivate, setIsPrivate] = useState(existingRating?.is_private ?? false)
+  const isSeries = movie.media_type === 'tv'
+  const seasonCount = (details?.seasons ?? []).filter((s) => s.season_number > 0).length
+  // Rating a series usually means you finished it, so that's the default.
+  const [seriesStatus, setSeriesStatus] = useState<SeriesStatus>(existingRating?.series_status ?? 'completed')
+  const [throughSeason, setThroughSeason] = useState<string>('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmingRemove, setConfirmingRemove] = useState(false)
@@ -85,6 +94,9 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
           watched_date: watchedDate,
           date_type: dateMode,
           is_private: isPrivate,
+          ...(isSeries
+            ? { series_status: seriesStatus, through_season: seriesStatus !== 'completed' && throughSeason ? Number(throughSeason) : null }
+            : {}),
         },
       })
 
@@ -211,6 +223,51 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
             </p>
           )}
         </fieldset>
+
+        {isSeries && (
+          <fieldset>
+            <legend className={fieldLabel}>How far did you get?</legend>
+            <div className="grid grid-cols-3 gap-1 rounded-2xl bg-raised p-1">
+              {([
+                ['completed', 'Finished it'],
+                ['watching', 'Still watching'],
+                ['dropped', 'Gave up'],
+              ] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={seriesStatus === value}
+                  onClick={() => setSeriesStatus(value)}
+                  className={`rounded-xl px-2 py-2 text-sm font-medium transition-colors ${seriesStatus === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {seriesStatus === 'completed' ? (
+              <p className="mt-2 text-xs text-ink-muted">Every episode that has aired is ticked off for you.</p>
+            ) : (
+              <label className="mt-3 block text-sm font-medium">
+                {seriesStatus === 'dropped' ? 'Where did you stop?' : 'How far are you?'}
+                <select
+                  value={throughSeason}
+                  onChange={(event) => setThroughSeason(event.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-line bg-raised px-3.5 py-2.5 text-sm text-ink focus:border-brand focus:outline-none"
+                >
+                  <option value="">Keep the episodes I’ve ticked</option>
+                  {Array.from({ length: seasonCount }, (_, i) => (
+                    <option key={i + 1} value={i + 1}>
+                      Through season {i + 1}
+                    </option>
+                  ))}
+                </select>
+                <span className="mt-1 block text-xs font-normal text-ink-muted">
+                  {seriesStatus === 'dropped' ? 'It leaves Continue watching. Your rating still counts.' : 'It stays in Continue watching so you can pick up where you left off.'}
+                </span>
+              </label>
+            )}
+          </fieldset>
+        )}
 
         <fieldset>
           <legend className={fieldLabel}>Who can see this log</legend>

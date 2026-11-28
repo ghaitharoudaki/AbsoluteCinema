@@ -170,7 +170,7 @@ export default function Library() {
             </button>
           </div>
         ) : loading ? (
-          <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-6" aria-busy="true" aria-label="Loading your library">
+          <div className="poster-grid" aria-busy="true" aria-label="Loading your library">
             {Array.from({ length: 12 }, (_, i) => <div key={i} className="skeleton aspect-[2/3] rounded-xl" />)}
           </div>
         ) : tab === 'watched' ? (
