@@ -11,19 +11,34 @@ interface HomeData {
   recentRatings: { movie: PosterItem & { id: string } }[]
 }
 
-type Section = 'theaters' | 'picks' | 'friends'
+/** Rows served by /api/app/discover/:key (TMDB lists). */
+const TMDB_ROWS = ['trending-movies', 'trending-tv', 'top-movies', 'top-tv', 'award-movies', 'award-tv'] as const
+type TmdbRow = (typeof TMDB_ROWS)[number]
+type Section = 'theaters' | 'picks' | 'because' | 'friends' | TmdbRow
 
 const sections: Record<Section, { title: string; subtitle: string }> = {
   theaters: { title: 'In theaters this week', subtitle: 'New releases and the most watched films right now.' },
-  picks: { title: 'Picked for you', subtitle: 'Drawn from the titles you rated highest and your Top 5. Each refresh samples different favourites.' },
+  picks: { title: 'Picked for you', subtitle: 'Drawn from the titles you rated highest and your Top 5. A fresh mix every visit.' },
+  because: { title: 'Because you watched', subtitle: 'More like the last title you logged.' },
+  'trending-movies': { title: 'Trending movies', subtitle: 'What everyone is watching on TMDB this week.' },
+  'trending-tv': { title: 'Trending series', subtitle: 'The most talked-about shows on TMDB this week.' },
+  'top-movies': { title: 'Top rated movies', subtitle: 'The highest-rated films on TMDB of all time.' },
+  'top-tv': { title: 'Top rated series', subtitle: 'The highest-rated shows on TMDB of all time.' },
+  'award-movies': { title: 'Award-winning movies', subtitle: 'Academy Award winners for Best Picture.' },
+  'award-tv': { title: 'Award-winning series', subtitle: 'Emmy winners for Outstanding Drama, Comedy and Limited Series.' },
   friends: { title: 'Your friends are watching', subtitle: 'The latest titles logged by the group.' },
 }
+
+/** Page order. */
+const ORDER: Section[] = ['theaters', 'picks', 'because', 'trending-movies', 'trending-tv', 'top-movies', 'top-tv', 'award-movies', 'award-tv', 'friends']
+
+type RowState = { items: PosterItem[]; loading: boolean; failed: boolean }
+const emptyRows = () => Object.fromEntries(TMDB_ROWS.map((key) => [key, { items: [], loading: true, failed: false }])) as unknown as Record<TmdbRow, RowState>
 
 export default function Discover() {
   const [params] = useSearchParams()
   const see = params.get('see') as Section | null
   const focus = see && see in sections ? see : null
-  usePageTitle(focus ? sections[focus].title : 'Discover')
 
   const { openTitle, version } = useLogFlow()
   const toast = useToast()
@@ -36,10 +51,14 @@ export default function Discover() {
   const [picksLoading, setPicksLoading] = useState(true)
   const [picksMessage, setPicksMessage] = useState<string | null>(null)
   const [picksCold, setPicksCold] = useState(false)
+  const [rows, setRows] = useState<Record<TmdbRow, RowState>>(emptyRows)
+  const [because, setBecause] = useState<{ title: string | null; items: PosterItem[]; loading: boolean }>({ title: null, items: [], loading: true })
   const hiddenRef = useRef<Set<number>>(new Set())
-  const shuffleRef = useRef(0)
+  // Start each visit somewhere new, so the row isn't the same every time you come back.
+  const shuffleRef = useRef(Math.floor(Math.random() * 100000))
 
-  // The server samples a different handful of favourites for each shuffle number.
+  usePageTitle(focus ? (focus === 'because' && because.title ? `Because you watched ${because.title}` : sections[focus].title) : 'Discover')
+
   const loadPicks = useCallback(async () => {
     setPicksLoading(true)
     setPicksMessage(null)
@@ -69,10 +88,26 @@ export default function Discover() {
         setFriendsLoading(false)
         void loadPicks()
       })
+    api<{ title: string | null; items: PosterItem[] }>('discover/because')
+      .then((data) => !cancelled && setBecause({ ...data, loading: false }))
+      .catch(() => !cancelled && setBecause({ title: null, items: [], loading: false }))
     return () => {
       cancelled = true
     }
   }, [loadPicks, version])
+
+  // Shared TMDB rows: each loads on its own so one slow list doesn't hold up the page.
+  useEffect(() => {
+    let cancelled = false
+    TMDB_ROWS.forEach((key) => {
+      api<{ items: PosterItem[] }>(`discover/${key}`)
+        .then(({ items }) => !cancelled && setRows((all) => ({ ...all, [key]: { items, loading: false, failed: false } })))
+        .catch(() => !cancelled && setRows((all) => ({ ...all, [key]: { items: [], loading: false, failed: true } })))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     fetch('/api/tmdb/boxoffice')
@@ -114,6 +149,15 @@ export default function Discover() {
     </button>
   )
 
+  const tmdbRail = (key: TmdbRow): React.ComponentProps<typeof PosterRail> => ({
+    ...sections[key],
+    items: rows[key].items,
+    loading: rows[key].loading,
+    onOpen: openTitle,
+    seeAllTo: `/discover?see=${key}`,
+    emptyText: rows[key].failed ? 'This row didn’t load. Refresh the page to try again.' : 'Nothing here right now.',
+  })
+
   const rails: Record<Section, React.ComponentProps<typeof PosterRail>> = {
     theaters: {
       ...sections.theaters,
@@ -136,6 +180,21 @@ export default function Discover() {
       emptyText: picksMessage ?? 'Rate a few titles or set your Top 5 to get picks here.',
       footer: picksMessage && picks.length > 0 ? <p className="mt-3 text-sm text-ink-muted">{picksMessage}</p> : undefined,
     },
+    because: {
+      title: because.title ? `Because you watched ${because.title}` : sections.because.title,
+      subtitle: sections.because.subtitle,
+      items: because.items,
+      loading: because.loading,
+      onOpen: openTitle,
+      seeAllTo: '/discover?see=because',
+      emptyText: because.title ? 'Nothing new to suggest from that one yet.' : 'Log a film or series and suggestions like it show up here.',
+    },
+    'trending-movies': tmdbRail('trending-movies'),
+    'trending-tv': tmdbRail('trending-tv'),
+    'top-movies': tmdbRail('top-movies'),
+    'top-tv': tmdbRail('top-tv'),
+    'award-movies': tmdbRail('award-movies'),
+    'award-tv': tmdbRail('award-tv'),
     friends: {
       ...sections.friends,
       items: friends,
@@ -148,7 +207,7 @@ export default function Discover() {
 
   if (focus) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
         <Link to="/discover" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-muted hover:text-ink">
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2.4} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M15 6l-6 6 6 6" /></svg>
           Discover
@@ -161,14 +220,14 @@ export default function Discover() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-14 px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-7xl space-y-14 px-4 py-10 sm:px-6">
       <header className="hero-in">
         <h1 className="font-display text-[clamp(3rem,8vw,5.5rem)] font-black uppercase leading-[0.85]">Discover</h1>
-        <p className="mt-3 max-w-lg text-ink-muted">What’s out now, what fits your taste, and what the group can’t stop logging.</p>
+        <p className="mt-3 max-w-lg text-ink-muted">What’s out now, what fits your taste, what’s trending and what won the big awards.</p>
       </header>
-      <PosterRail {...rails.theaters} />
-      <PosterRail {...rails.picks} />
-      <PosterRail {...rails.friends} />
+      {ORDER.map((key) => (
+        <PosterRail key={key} {...rails[key]} />
+      ))}
     </div>
   )
 }

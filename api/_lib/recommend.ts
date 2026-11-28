@@ -47,6 +47,19 @@ export function mulberry32(seed: number): () => number {
 
 const key = (mediaType: string, id: number) => `${mediaType}:${id}`
 
+/**
+ * Draws `n` from a ranked list without replacement; position k has weight 1/(k+4), so strong matches
+ * usually make it but every visit's row differs. Keeps the drawn items in rank order.
+ */
+export function samplePicks<T>(ranked: T[], n: number, rand: () => number): T[] {
+  return ranked
+    .map((item, index) => ({ item, index, order: Math.pow(rand() || 1e-9, index + 4) }))
+    .sort((a, b) => b.order - a.order)
+    .slice(0, n)
+    .sort((a, b) => a.index - b.index)
+    .map(({ item }) => item)
+}
+
 /** Weighted sample without replacement (Efraimidis–Spirakis): higher weight, likelier pick. */
 export function sampleSeeds(pool: Seed[], count: number, rand: () => number): Seed[] {
   const unique = new Map<string, Seed>()

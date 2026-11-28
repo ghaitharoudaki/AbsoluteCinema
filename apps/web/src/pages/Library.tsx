@@ -280,6 +280,11 @@ function Watchlist({
   const [spotlight, setSpotlight] = useState<ProfileMovie | null>(null)
   const [spinning, setSpinning] = useState(false)
   const spinTimer = useRef<number | null>(null)
+  const filmCount = movies.filter((m) => m.media_type !== 'tv').length
+  const seriesCount = movies.length - filmCount
+  // The generator draws from films or series, never both. Start on whichever you have.
+  const [pickKind, setPickKind] = useState<'movie' | 'tv'>(filmCount > 0 ? 'movie' : 'tv')
+  const pool = movies.filter((m) => (m.media_type === 'tv' ? 'tv' : 'movie') === pickKind)
 
   useEffect(() => () => {
     if (spinTimer.current) window.clearInterval(spinTimer.current)
@@ -287,10 +292,10 @@ function Watchlist({
 
   // Shuffle through a few posters before landing, like a reel spinning down.
   const spin = () => {
-    if (movies.length === 0) return
+    if (pool.length === 0) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const final = pickRandom(movies.length > 1 ? movies.filter((m) => m.id !== spotlight?.id) : movies)
-    if (reduced || movies.length < 3) {
+    const final = pickRandom(pool.length > 1 ? pool.filter((m) => m.id !== spotlight?.id) : pool)
+    if (reduced || pool.length < 3) {
       setSpotlight(final)
       return
     }
@@ -303,7 +308,7 @@ function Watchlist({
         setSpotlight(final)
         setSpinning(false)
       } else {
-        setSpotlight(pickRandom(movies))
+        setSpotlight(pickRandom(pool))
       }
     }, 70 + ticks * 12)
   }
@@ -328,15 +333,42 @@ function Watchlist({
         <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center">
           <div className="flex-1">
             <h2 id="pick-title" className="font-display text-2xl font-extrabold">Can’t decide?</h2>
-            <p className="mt-1 text-sm text-ink-muted">Let the projector choose from your {movies.length} saved {movies.length === 1 ? 'title' : 'titles'}.</p>
-            <button
-              type="button"
-              onClick={spin}
-              disabled={spinning}
-              className="mt-4 rounded-full bg-brand px-5 py-2 text-sm font-bold text-on-brand transition-colors hover:bg-brand-hover disabled:cursor-wait"
-            >
-              {spinning ? 'Rolling…' : spotlight ? 'Pick another' : 'Pick for me'}
-            </button>
+            <p className="mt-1 text-sm text-ink-muted">
+              Let the projector choose from your {pool.length} saved {pickKind === 'tv' ? 'series' : pool.length === 1 ? 'film' : 'films'}.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <div role="radiogroup" aria-label="Pick from" className="inline-flex gap-1 rounded-full bg-raised p-1">
+                {([
+                  ['movie', 'Films', filmCount],
+                  ['tv', 'Series', seriesCount],
+                ] as const).map(([value, label, count]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={pickKind === value}
+                    disabled={count === 0 || spinning}
+                    onClick={() => {
+                      setPickKind(value)
+                      setSpotlight(null)
+                    }}
+                    className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                      pickKind === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    {label} <span className="tabular text-ink-muted">{count}</span>
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={spin}
+                disabled={spinning || pool.length === 0}
+                className="rounded-full bg-brand px-5 py-2 text-sm font-bold text-on-brand transition-colors hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60"
+              >
+                {spinning ? 'Rolling…' : spotlight ? 'Pick another' : `Pick a ${pickKind === 'tv' ? 'series' : 'film'}`}
+              </button>
+            </div>
           </div>
           {spotlight && (
             <div className="flex items-center gap-4 sm:w-[22rem]" aria-live="polite">

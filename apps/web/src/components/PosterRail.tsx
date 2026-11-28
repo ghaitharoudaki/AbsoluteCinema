@@ -100,22 +100,22 @@ export default function PosterRail({
       </div>
 
       {loading && items.length === 0 ? (
-        <div className={layout === 'grid' ? 'grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-6' : 'flex gap-4 overflow-hidden'} aria-hidden="true">
+        <div className={layout === 'grid' ? 'grid grid-cols-3 gap-4 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6' : 'flex gap-4 overflow-hidden'} aria-hidden="true">
           {Array.from({ length: layout === 'grid' ? 12 : 7 }, (_, i) => (
-            <div key={i} className={`skeleton aspect-[2/3] rounded-xl ${layout === 'grid' ? '' : 'w-[136px] shrink-0 sm:w-[150px]'}`} />
+            <div key={i} className={`skeleton aspect-[2/3] rounded-xl ${layout === 'grid' ? '' : 'w-[136px] shrink-0 sm:w-[150px] lg:w-[184px] xl:w-[200px]'}`} />
           ))}
         </div>
       ) : items.length > 0 ? (
         <ul
           ref={railRef}
-          className={layout === 'grid' ? 'grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-6' : 'rail -mx-4 flex gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6'}
+          className={layout === 'grid' ? 'grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6' : 'rail -mx-4 flex gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6'}
         >
           {items.map((item, index) => (
-            <li key={`${item.media_type}-${item.tmdb_id}-${index}`} className={`group ${layout === 'grid' ? 'min-w-0' : 'w-[136px] shrink-0 sm:w-[150px]'}`}>
+            <li key={`${item.media_type}-${item.tmdb_id}-${index}`} className={`group ${layout === 'grid' ? 'min-w-0' : 'w-[136px] shrink-0 sm:w-[150px] lg:w-[184px] xl:w-[200px]'}`}>
               <button type="button" onClick={() => onOpen(toSearchResult(item))} className="block w-full rounded-xl text-left">
                 <span className="poster relative block aspect-[2/3] overflow-hidden rounded-xl bg-raised shadow-poster">
                   {item.poster_path ? (
-                    <img src={`https://image.tmdb.org/t/p/w300${item.poster_path}`} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    <img src={`https://image.tmdb.org/t/p/w342${item.poster_path}`} alt="" loading="lazy" className="h-full w-full object-cover" />
                   ) : (
                     <span className="flex h-full items-center justify-center p-3 text-center font-display text-xl font-bold text-ink-muted">{item.title}</span>
                   )}

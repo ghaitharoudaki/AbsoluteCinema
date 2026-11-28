@@ -1,6 +1,18 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mulberry32, rankCandidates, sampleSeeds, type Seed } from './recommend.ts'
+import { mulberry32, rankCandidates, samplePicks, sampleSeeds, type Seed } from './recommend.ts'
+
+test('samplePicks draws n distinct picks, favouring the top, and varies with the shuffle', () => {
+  const ranked = Array.from({ length: 60 }, (_, i) => ({ tmdb_id: i }))
+  const a = samplePicks(ranked, 24, mulberry32(1))
+  const b = samplePicks(ranked, 24, mulberry32(2))
+  assert.equal(a.length, 24)
+  assert.equal(new Set(a.map((p) => p.tmdb_id)).size, 24)
+  assert.notDeepEqual(a.map((p) => p.tmdb_id), b.map((p) => p.tmdb_id))
+  const avg = (list: { tmdb_id: number }[]) => list.reduce((s, p) => s + p.tmdb_id, 0) / list.length
+  assert.ok(avg(a) < 29.5, 'skews toward the best-ranked half')
+  assert.equal(samplePicks(ranked.slice(0, 5), 24, mulberry32(3)).length, 5)
+})
 
 const seed = (id: number, weight: number, media_type: 'movie' | 'tv' = 'movie'): Seed => ({ tmdb_id: id, media_type, title: `T${id}`, weight })
 const item = (id: number, extra: Record<string, unknown> = {}) => ({ id, title: `R${id}`, poster_path: `/p${id}.jpg`, release_date: '2020-01-01', popularity: 10, ...extra })

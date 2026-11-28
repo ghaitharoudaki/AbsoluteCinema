@@ -2,7 +2,8 @@ import { db, pgErrorCode } from './_lib/db.js'
 import { getSessionUser, type SessionUser } from './_lib/auth.js'
 import { computeBadges } from './_lib/badges.js'
 import { parseAvatarDataUrl } from './_lib/avatar.js'
-import { mulberry32, rankCandidates, sampleSeeds, type Seed, type TmdbItem } from './_lib/recommend.js'
+import { mulberry32, rankCandidates, samplePicks, sampleSeeds, type Seed, type TmdbItem } from './_lib/recommend.js'
+import { AWARD_MOVIE_IDS, AWARD_TV_IDS } from './_lib/awards.js'
 
 /*
  * Data API for the web app. Every /api/app/* path is rewritten here (vercel.json)
@@ -236,7 +237,96 @@ const recommendations: Handler = async ({ user, url }) => {
       return { seed, results }
     }),
   )
-  return { picks: rankCandidates(lists, exclude, 24), cold: false }
+  // Rank a wider pool, then draw 24 with a bias to the top so each visit's row differs.
+  return { picks: samplePicks(rankCandidates(lists, exclude, 60), 24, mulberry32(shuffle * 104729 + 3)), cold: false }
+}
+
+/* ------------------------------------------------------- discover lists */
+
+const toPoster = (item: TrendingItem, mediaType: 'movie' | 'tv') => ({
+  tmdb_id: item.id,
+  media_type: mediaType,
+  title: item.title || item.name || 'Untitled',
+  poster_path: item.poster_path ?? null,
+  release_year: (item.release_date || item.first_air_date || '').slice(0, 4) || null,
+})
+
+/** Two pages of a TMDB list, posters only, de-duplicated, 25 titles. */
+async function tmdbRow(path: string, mediaType: 'movie' | 'tv', apiKey: string) {
+  const sep = path.includes('?') ? '&' : '?'
+  const pages = await Promise.all([1, 2].map((page) => tmdbList(`${path}${sep}page=${page}`, apiKey)))
+  const seen = new Set<number>()
+  return pages
+    .flat()
+    .filter((item) => item.poster_path && !seen.has(item.id) && seen.add(item.id))
+    .slice(0, 25)
+    .map((item) => toPoster(item, mediaType))
+}
+
+async function tmdbTitles(ids: number[], mediaType: 'movie' | 'tv', apiKey: string) {
+  const items = await Promise.all(
+    ids.map(async (id) => {
+      try {
+        const res = await fetch(`${TMDB}/${mediaType}/${id}?api_key=${apiKey}`, { signal: AbortSignal.timeout(6000) })
+        return res.ok ? ((await res.json()) as TrendingItem) : null
+      } catch {
+        return null
+      }
+    }),
+  )
+  return items.filter((item): item is TrendingItem => !!item?.poster_path).map((item) => toPoster(item, mediaType))
+}
+
+const DISCOVER_ROWS: Record<string, (apiKey: string) => Promise<ReturnType<typeof toPoster>[]>> = {
+  'trending-movies': (key) => tmdbRow('/trending/movie/week', 'movie', key),
+  'trending-tv': (key) => tmdbRow('/trending/tv/week', 'tv', key),
+  // TMDB's own top_rated list is flooded by new titles with a handful of votes; a vote floor keeps real classics.
+  'top-movies': (key) => tmdbRow('/discover/movie?sort_by=vote_average.desc&vote_count.gte=10000', 'movie', key),
+  'top-tv': (key) => tmdbRow('/discover/tv?sort_by=vote_average.desc&vote_count.gte=3000', 'tv', key),
+  'award-movies': (key) => tmdbTitles(AWARD_MOVIE_IDS, 'movie', key),
+  'award-tv': (key) => tmdbTitles(AWARD_TV_IDS, 'tv', key),
+}
+
+// The same for everyone, so a warm function serves them from memory for a few hours.
+const rowCache = new Map<string, { at: number; items: ReturnType<typeof toPoster>[] }>()
+const ROW_TTL_MS = 3 * 60 * 60 * 1000
+
+/** Discover rows: trending, top rated and award winners (shared), or "because you watched" (personal). */
+const discoverList: Handler = async ({ user, params }) => {
+  const apiKey = process.env.TMDB_API_KEY
+  if (!apiKey) throw new HttpError(503, 'The movie database isn’t connected right now')
+  const list = params[0]
+
+  if (list === 'because') {
+    const sql = db()
+    const [last, seen] = await sql.transaction(
+      [
+        sql`SELECT m.tmdb_id, COALESCE(m.media_type, 'movie') AS media_type, m.title
+            FROM ratings r JOIN movies m ON m.id = r.movie_id
+            WHERE r.user_id = ${user.id} AND m.tmdb_id IS NOT NULL
+            ORDER BY r.created_at DESC LIMIT 1`,
+        sql`SELECT COALESCE(m.media_type, 'movie') || ':' || m.tmdb_id AS k FROM ratings r JOIN movies m ON m.id = r.movie_id WHERE r.user_id = ${user.id}
+            UNION
+            SELECT COALESCE(m.media_type, 'movie') || ':' || m.tmdb_id FROM watchlist w JOIN movies m ON m.id = w.movie_id WHERE w.user_id = ${user.id}`,
+      ],
+      { readOnly: true },
+    )
+    const seed = last[0]
+    if (!seed) return { title: null, items: [] }
+    const mediaType = seed.media_type === 'tv' ? 'tv' : 'movie'
+    const exclude = new Set(seen.map((row) => row.k as string))
+    let items = await tmdbRow(`/${mediaType}/${seed.tmdb_id}/recommendations`, mediaType, apiKey)
+    if (items.length === 0) items = await tmdbRow(`/${mediaType}/${seed.tmdb_id}/similar`, mediaType, apiKey)
+    return { title: seed.title, items: items.filter((item) => !exclude.has(`${item.media_type}:${item.tmdb_id}`)) }
+  }
+
+  const load = DISCOVER_ROWS[list]
+  if (!load) throw new HttpError(404, 'Unknown list')
+  const cached = rowCache.get(list)
+  if (cached && Date.now() - cached.at < ROW_TTL_MS) return { items: cached.items }
+  const items = await load(apiKey)
+  if (items.length > 0) rowCache.set(list, { at: Date.now(), items })
+  return { items }
 }
 
 /** Everything computeBadges needs for one profile ($1), in one round trip. "A day" is a UTC day. */
@@ -797,6 +887,7 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ['GET', /^home$/, home],
   ['GET', /^social$/, social],
   ['GET', /^recommendations$/, recommendations],
+  ['GET', /^discover\/(trending-movies|trending-tv|top-movies|top-tv|award-movies|award-tv|because)$/, discoverList],
   ['GET', /^people$/, searchPeople],
   ['GET', /^profiles\/([^/]+)\/(followers|following)$/, followList],
   ['GET', /^recent-logs$/, recentLogs],
