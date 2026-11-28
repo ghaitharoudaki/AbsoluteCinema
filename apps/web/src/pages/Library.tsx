@@ -10,12 +10,13 @@ import MovieShelf, { type ProfileMovie, type ProfileRating } from '../components
 import type { SearchResult } from '../components/MovieSearch'
 import LockIcon from '../components/LockIcon'
 
-type Tab = 'watched' | 'diary' | 'watchlist'
+type Tab = 'watched' | 'diary' | 'watchlist' | 'lists'
 
 const tabs: { id: Tab; label: string }[] = [
   { id: 'watched', label: 'Watched' },
   { id: 'diary', label: 'Diary' },
   { id: 'watchlist', label: 'Watchlist' },
+  { id: 'lists', label: 'Lists' },
 ]
 
 const toSearchResult = (movie: ProfileMovie): SearchResult => ({
@@ -49,7 +50,7 @@ export default function Library() {
   const [watchlist, setWatchlist] = useState<ProfileMovie[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ watched: null, diary: null, watchlist: null })
+  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ watched: null, diary: null, watchlist: null, lists: null })
 
   const load = useCallback(async () => {
     if (!me) return
@@ -130,6 +131,9 @@ export default function Library() {
         <Link to="/import" className="self-start rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink sm:self-auto">
           Import from Letterboxd or Simkl
         </Link>
+        <Link to="/quick-rate" className="self-start rounded-full bg-brand px-4 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover sm:self-auto">
+          Quick rate what you’ve seen
+        </Link>
       </header>
 
       <div role="tablist" aria-label="Library" className="mt-8 flex gap-1 border-b border-line">
@@ -155,7 +159,7 @@ export default function Library() {
               }`}
             >
               {t.label}
-              {!loading && t.id !== 'diary' && <span className="rounded-full bg-raised px-2 py-0.5 text-xs tabular text-ink-muted">{count}</span>}
+              {!loading && t.id !== 'diary' && t.id !== 'lists' && <span className="rounded-full bg-raised px-2 py-0.5 text-xs tabular text-ink-muted">{count}</span>}
             </button>
           )
         })}
@@ -185,6 +189,8 @@ export default function Library() {
             onEditRating={(rating) => openRating(toSearchResult(rating.movie), rating)}
             emptyState={<EmptyState title="Nothing logged yet" body="Rate a film or series and it lands here, with filters to slice your history." action={logButton} />}
           />
+        ) : tab === 'lists' ? (
+          <ListsPanel />
         ) : tab === 'diary' ? (
           <Diary ratings={ratings} onEdit={(rating) => openRating(toSearchResult(rating.movie), rating)} emptyAction={logButton} />
         ) : (
@@ -401,6 +407,74 @@ function Watchlist({
         onRemoveMovie={onRemove}
         emptyState={null}
       />
+    </div>
+  )
+}
+
+interface ListCard {
+  id: string
+  name: string
+  is_private: boolean
+  item_count: number
+  covers: string[]
+}
+
+/** Your custom lists, with a quick way to start a new one. */
+function ListsPanel() {
+  const toast = useToast()
+  const [lists, setLists] = useState<ListCard[] | null>(null)
+  const [name, setName] = useState('')
+  const load = () =>
+    api<{ lists: ListCard[] }>('lists')
+      .then(({ lists: rows }) => setLists(rows))
+      .catch(() => setLists([]))
+  useEffect(() => {
+    void load()
+  }, [])
+  const create = async () => {
+    const trimmed = name.trim()
+    if (!trimmed) return
+    try {
+      await api('lists', { method: 'POST', body: { name: trimmed } })
+      setName('')
+      toast(`List “${trimmed}” created`)
+      void load()
+    } catch (error) {
+      toast(errorMessage(error, 'The list wasn’t created.'), { tone: 'error' })
+    }
+  }
+  return (
+    <div className="space-y-6">
+      <form className="flex max-w-md gap-2" onSubmit={(event) => { event.preventDefault(); void create() }}>
+        <label htmlFor="new-list-name" className="sr-only">New list name</label>
+        <input id="new-list-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Name a new list, e.g. Comfort films"
+          className="min-w-0 flex-1 rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none" />
+        <button type="submit" className="rounded-full bg-brand px-4 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover">Create list</button>
+      </form>
+      {lists === null ? (
+        <div className="poster-grid">{Array.from({ length: 4 }, (_, i) => <div key={i} className="skeleton aspect-square rounded-xl" />)}</div>
+      ) : lists.length === 0 ? (
+        <EmptyState title="No lists yet" body="Group titles any way you like: comfort films, best of the year, horror for October. Open any title and choose Add to list." />
+      ) : (
+        <ul className="poster-grid">
+          {lists.map((list) => (
+            <li key={list.id}>
+              <Link to={`/lists/${list.id}`} className="group block rounded-xl">
+                <span className="poster grid aspect-square grid-cols-2 gap-0.5 overflow-hidden rounded-xl bg-raised shadow-poster">
+                  {Array.from({ length: 4 }, (_, i) =>
+                    list.covers[i] ? <img key={i} src={`https://image.tmdb.org/t/p/w200${list.covers[i]}`} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span key={i} className="bg-raised" />,
+                  )}
+                </span>
+                <span className="mt-2 flex items-center gap-1.5 truncate text-sm font-semibold">
+                  <span className="truncate">{list.name}</span>
+                  {list.is_private && <LockIcon className="h-3.5 w-3.5 shrink-0 text-ink-muted" />}
+                </span>
+                <span className="block text-xs text-ink-muted tabular">{list.item_count} {list.item_count === 1 ? 'title' : 'titles'}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

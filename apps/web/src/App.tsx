@@ -6,6 +6,10 @@ import Home from './pages/Home'
 import Discover from './pages/Discover'
 import Library from './pages/Library'
 import People from './pages/People'
+import QuickRate from './pages/QuickRate'
+import MovieNight from './pages/MovieNight'
+import Wrapped from './pages/Wrapped'
+import ListPage from './pages/ListPage'
 import AppShell from './components/AppShell'
 import Profile from './pages/Profile'
 import Import from './pages/Import'
@@ -37,6 +41,10 @@ function AppRoutes() {
         <Route path="/discover" element={<Discover />} />
         <Route path="/library" element={<Library />} />
         <Route path="/people" element={<People />} />
+        <Route path="/quick-rate" element={<QuickRate />} />
+        <Route path="/movie-night" element={<MovieNight />} />
+        <Route path="/wrapped" element={<Wrapped />} />
+        <Route path="/lists/:id" element={<ListPage />} />
         <Route path="/import" element={<Import />} />
         <Route path="/profile/:username" element={<Profile />} />
         <Route path="*" element={<NotFound />} />

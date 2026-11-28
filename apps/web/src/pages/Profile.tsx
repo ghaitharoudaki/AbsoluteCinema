@@ -51,6 +51,7 @@ interface ProfileResponse {
   followsYou: boolean
   /** Own profile only: followers you haven't followed back. */
   toFollowBack?: number
+  tasteMatch?: { percent: number; common: number } | null
   /** Private profile the viewer can't see: only name, photo, bio and counts come back. */
   locked: boolean
 }
@@ -86,6 +87,9 @@ export default function Profile() {
   const [profileError, setProfileError] = useState<string | null>(null)
   const navigate = useNavigate()
   const { setMe } = useMe()
+  const { signOut } = useAuth()
+  const [tasteMatch, setTasteMatch] = useState<{ percent: number; common: number } | null>(null)
+  const [deleteText, setDeleteText] = useState('')
   const toast = useToast()
 
   const isOwnProfile = !!user && profile?.id === user.id
@@ -117,6 +121,7 @@ export default function Profile() {
     setLocked(data.locked ?? false)
     setFollowsYou(data.followsYou ?? false)
     setToFollowBack(data.toFollowBack ?? 0)
+    setTasteMatch(data.tasteMatch ?? null)
 
     setTop5(data.top5)
     setRatings(data.ratings)
@@ -282,6 +287,12 @@ export default function Profile() {
                 {!isOwnProfile && followsYou && <span className="rounded-full bg-raised px-2.5 py-0.5 text-xs font-semibold text-ink">Follows you</span>}
               </p>
               {profile.bio && <p className="mt-3 max-w-xl leading-relaxed">{profile.bio}</p>}
+              {tasteMatch && (
+                <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-brand/10 px-3 py-1 text-sm font-semibold text-brand">
+                  <span className="tabular">{tasteMatch.percent}% taste match</span>
+                  <span className="font-medium text-ink-muted">from {tasteMatch.common} titles you both rated</span>
+                </p>
+              )}
               <BadgeIcons badges={badges} isOwnProfile={isOwnProfile} />
 
               <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm">
@@ -329,6 +340,11 @@ export default function Profile() {
                   >
                     Edit profile
                   </button>
+                )}
+                {isOwnProfile && (
+                  <Link to="/wrapped" className="rounded-full bg-brand/10 px-4 py-2 text-sm font-semibold text-brand transition-colors hover:bg-brand/20">
+                    Your {new Date().getFullYear()} wrapped
+                  </Link>
                 )}
               </div>
             </div>
@@ -421,6 +437,8 @@ export default function Profile() {
             </Link>
           )}
         </div>
+
+        <ProfileLists username={profile.username} isOwnProfile={isOwnProfile} />
 
         {!isOwnProfile && watchlist.length > 0 && (
           <div className="mt-14">
@@ -544,6 +562,32 @@ export default function Profile() {
                   className={inputClass}
                 />
               </label>
+              <fieldset className="rounded-2xl border border-line p-4">
+                <legend className="px-1 text-sm font-semibold">Your data</legend>
+                <p className="text-xs text-ink-muted">Download everything you’ve logged as a file, or delete your account and all of it for good.</p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <a href="/api/app/account/export" download className="rounded-full border border-line px-4 py-2 text-sm font-semibold hover:border-ink-muted">
+                    Download my data
+                  </a>
+                </div>
+                <label className="mt-4 block text-xs font-normal text-ink-muted">
+                  To delete your account, type <strong className="text-ink">{profile.username}</strong>
+                  <input value={deleteText} onChange={(e) => setDeleteText(e.target.value)} autoComplete="off" className={inputClass} aria-label="Type your username to confirm deletion" />
+                </label>
+                <button
+                  type="button"
+                  disabled={deleteText !== profile.username}
+                  onClick={() => {
+                    void api('account', { method: 'DELETE', body: { confirm: deleteText } })
+                      .then(() => signOut())
+                      .then(() => navigate('/login', { replace: true }))
+                      .catch((error) => setProfileError(errorMessage(error, 'Your account wasn’t deleted. Try again.')))
+                  }}
+                  className="mt-2 rounded-full bg-danger px-4 py-2 text-sm font-bold text-white disabled:opacity-40"
+                >
+                  Delete my account
+                </button>
+              </fieldset>
               <p role="alert" className={profileError ? 'rounded-xl bg-danger/10 px-3.5 py-2.5 text-sm text-danger' : 'sr-only'}>
                 {profileError}
               </p>
@@ -608,5 +652,47 @@ export default function Profile() {
         />
       )}
     </div>
+  )
+}
+
+interface ProfileListCard {
+  id: string
+  name: string
+  is_private: boolean
+  item_count: number
+  covers: string[]
+}
+
+/** Lists on a profile: all of yours, or another person's public ones. */
+function ProfileLists({ username, isOwnProfile }: { username: string; isOwnProfile: boolean }) {
+  const [lists, setLists] = useState<ProfileListCard[]>([])
+  useEffect(() => {
+    api<{ lists: ProfileListCard[] }>(`lists?user=${encodeURIComponent(username)}`)
+      .then(({ lists: rows }) => setLists(rows))
+      .catch(() => setLists([]))
+  }, [username])
+  if (lists.length === 0) return null
+  return (
+    <section className="mt-14" aria-labelledby="profile-lists">
+      <div className="mb-5 flex items-end justify-between gap-4">
+        <h2 id="profile-lists" className="font-display text-3xl font-extrabold">Lists</h2>
+        {isOwnProfile && <Link to="/library?tab=lists" className="text-sm font-semibold text-brand hover:underline">Manage lists</Link>}
+      </div>
+      <ul className="rail -mx-4 flex gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6">
+        {lists.map((list) => (
+          <li key={list.id} className="poster-card">
+            <Link to={`/lists/${list.id}`} className="block rounded-xl">
+              <span className="poster grid aspect-square grid-cols-2 gap-0.5 overflow-hidden rounded-xl bg-raised shadow-poster">
+                {Array.from({ length: 4 }, (_, i) =>
+                  list.covers[i] ? <img key={i} src={`https://image.tmdb.org/t/p/w200${list.covers[i]}`} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span key={i} className="bg-raised" />,
+                )}
+              </span>
+              <span className="mt-2 block truncate text-sm font-semibold">{list.name}</span>
+              <span className="block text-xs text-ink-muted tabular">{list.item_count} {list.item_count === 1 ? 'title' : 'titles'}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

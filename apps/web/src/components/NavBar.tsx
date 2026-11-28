@@ -5,6 +5,7 @@ import { useTheme } from '../lib/ThemeContext'
 import { useMe } from '../lib/MeContext'
 import { useLogFlow } from '../lib/LogFlow'
 import Avatar from './Avatar'
+import NotificationBell from './NotificationBell'
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
   `relative rounded-full px-3.5 py-2 text-sm font-semibold transition-colors ${
@@ -166,6 +167,8 @@ export default function NavBar() {
           </svg>
           Log a film
         </button>
+
+        <NotificationBell className={iconButton} />
 
         <a
           href={CREATOR_GITHUB}

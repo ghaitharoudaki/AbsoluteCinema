@@ -5,6 +5,7 @@ import { useLogFlow } from '../lib/LogFlow'
 import { useToast } from '../lib/Toast'
 import { usePageTitle } from '../lib/usePageTitle'
 import PosterRail, { type PosterItem } from '../components/PosterRail'
+import BrowseFilters from '../components/BrowseFilters'
 
 interface HomeData {
   featuredRow: (PosterItem & { id: string })[]
@@ -225,6 +226,7 @@ export default function Discover() {
         <h1 className="font-display text-[clamp(3rem,8vw,5.5rem)] font-black uppercase leading-[0.85]">Discover</h1>
         <p className="mt-3 max-w-lg text-ink-muted">What’s out now, what fits your taste, what’s trending and what won the big awards.</p>
       </header>
+      <BrowseFilters onOpen={openTitle} />
       {ORDER.map((key) => (
         <PosterRail key={key} {...rails[key]} />
       ))}

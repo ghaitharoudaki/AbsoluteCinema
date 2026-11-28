@@ -190,6 +190,12 @@ export default function Home() {
           <Link to="/people" className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold transition-colors hover:border-ink-muted">
             Find people
           </Link>
+          <Link to="/quick-rate" className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold transition-colors hover:border-ink-muted">
+            Quick rate what you’ve seen
+          </Link>
+          <Link to="/movie-night" className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold transition-colors hover:border-ink-muted">
+            Plan a movie night
+          </Link>
           <button
             type="button"
             onClick={openSearch}
@@ -199,6 +205,8 @@ export default function Home() {
           </button>
         </div>
       </section>
+
+      <NewEpisodes onOpen={openTitle} />
 
       <ContinueWatching refreshKey={version} onOpen={openTitle} />
 
@@ -468,5 +476,46 @@ function FeedCard({ rating, reactions, comments, myId, onOpen, onReact, onCommen
       )}
       {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
     </li>
+  )
+}
+
+interface NewEpisode {
+  movie: PosterItem
+  season: number
+  episode: number
+  name: string | null
+  air_date: string
+}
+
+/** "New episodes": series you follow with an episode out in the last three weeks that you haven't ticked. */
+function NewEpisodes({ onOpen }: { onOpen: (item: ReturnType<typeof toSearchResult>) => void }) {
+  const [items, setItems] = useState<NewEpisode[]>([])
+  useEffect(() => {
+    api<{ items: NewEpisode[] }>('new-episodes')
+      .then(({ items: rows }) => setItems(rows))
+      .catch(() => setItems([]))
+  }, [])
+  if (items.length === 0) return null
+  return (
+    <section aria-labelledby="new-episodes">
+      <h2 id="new-episodes" className="font-display text-3xl font-extrabold">New episodes</h2>
+      <p className="mt-1 text-sm text-ink-muted">Out recently for series you’re watching.</p>
+      <ul className="rail -mx-4 mt-4 flex gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6">
+        {items.map((item) => (
+          <li key={item.movie.tmdb_id} className="shrink-0">
+            <button type="button" onClick={() => onOpen(toSearchResult(item.movie))} className="flex w-72 items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-left hover:border-ink-muted">
+              <span className="h-20 w-14 shrink-0 overflow-hidden rounded-lg bg-raised">
+                {item.movie.poster_path && <img src={`https://image.tmdb.org/t/p/w200${item.movie.poster_path}`} alt="" loading="lazy" className="h-full w-full object-cover" />}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{item.movie.title}</span>
+                <span className="block text-sm font-semibold text-brand">S{item.season}E{item.episode} is out</span>
+                <span className="block truncate text-xs text-ink-muted">{item.name ?? ''}{item.name ? ', ' : ''}{new Date(item.air_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

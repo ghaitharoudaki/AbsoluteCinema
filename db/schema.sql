@@ -71,6 +71,27 @@ DO $$ BEGIN
   ALTER TABLE ratings ADD CONSTRAINT ratings_series_status_check CHECK (series_status IN ('completed', 'watching', 'dropped'));
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
+-- Notifications are derived from follows, likes and replies; this marks what the user has seen.
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS notifications_seen_at TIMESTAMPTZ;
+
+-- Custom lists ("Comfort films", "Best of 2026"). Private lists are owner-only.
+CREATE TABLE IF NOT EXISTS lists (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  name VARCHAR(80) NOT NULL CHECK (char_length(trim(name)) >= 1),
+  description TEXT,
+  is_private BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_lists_user ON lists(user_id, updated_at DESC);
+CREATE TABLE IF NOT EXISTS list_items (
+  list_id UUID NOT NULL REFERENCES lists(id) ON DELETE CASCADE,
+  movie_id UUID NOT NULL REFERENCES movies(id) ON DELETE CASCADE,
+  added_at TIMESTAMPTZ DEFAULT NOW(),
+  PRIMARY KEY (list_id, movie_id)
+);
+
 -- Tier list placement. NULL = the band the score earns; set when the user drags a poster.
 ALTER TABLE ratings ADD COLUMN IF NOT EXISTS tier_override VARCHAR(1);
 ALTER TABLE ratings ADD COLUMN IF NOT EXISTS tier_rank INTEGER;

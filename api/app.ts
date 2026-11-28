@@ -395,7 +395,7 @@ const profileByUsername: Handler = async ({ user, params }) => {
     }
   }
 
-  const [top5, ratings, watchlist, stats, genre, followers, following, followCheck, badgeRow, followBack] = await sql.transaction(
+  const [top5, ratings, watchlist, stats, genre, followers, following, followCheck, badgeRow, followBack, match] = await sql.transaction(
     [
       sql`SELECT t.rank, t.movie_id, m.tmdb_id, COALESCE(m.media_type, 'movie') AS media_type, m.title, m.poster_path,
             COALESCE(m.release_year, m.year) AS release_year
@@ -423,6 +423,10 @@ const profileByUsername: Handler = async ({ user, params }) => {
       sql`SELECT COUNT(*)::int AS n FROM follows f
           WHERE f.following_id = ${id}
             AND NOT EXISTS (SELECT 1 FROM follows b WHERE b.follower_id = ${id} AND b.following_id = f.follower_id)`,
+      // Taste match: how close your scores are on titles you both rated (their private logs excluded).
+      sql`SELECT COUNT(*)::int AS n, AVG(ABS(a.rating - b.rating))::float8 AS diff
+          FROM ratings a JOIN ratings b ON a.movie_id = b.movie_id
+          WHERE a.user_id = ${user.id} AND b.user_id = ${id} AND NOT b.is_private`,
     ],
     { readOnly: true },
   )
@@ -455,6 +459,8 @@ const profileByUsername: Handler = async ({ user, params }) => {
     isFollowing: followCheck.length > 0,
     followsYou,
     toFollowBack: own ? followBack[0].n : 0,
+    tasteMatch:
+      !own && match[0].n >= 3 ? { percent: Math.max(0, Math.min(100, Math.round(100 - match[0].diff * 10))), common: match[0].n } : null,
     locked: false,
   }
 }
@@ -911,6 +917,342 @@ const searchPeople: Handler = async ({ user, url }) => {
   return { people: rows }
 }
 
+/* ======================================================== more features */
+
+/** Follows, likes and replies aimed at you, newest first. Unread = newer than the last time you opened them. */
+const notifications: Handler = async ({ user }) => {
+  const sql = db()
+  const [seen, items] = await sql.transaction(
+    [
+      sql`SELECT notifications_seen_at FROM profiles WHERE id = ${user.id}`,
+      sql.query(
+        `SELECT * FROM (
+           SELECT 'follow' AS kind, f.created_at AS at, p.username, p.display_name, p.avatar_url, NULL::text AS title, NULL::text AS detail,
+                  EXISTS (SELECT 1 FROM follows b WHERE b.follower_id = $1 AND b.following_id = p.id) AS following_back
+           FROM follows f JOIN profiles p ON p.id = f.follower_id WHERE f.following_id = $1
+           UNION ALL
+           SELECT 'like', x.created_at, p.username, p.display_name, p.avatar_url, m.title, NULL, NULL
+           FROM reactions x JOIN ratings r ON r.id = x.rating_id JOIN movies m ON m.id = r.movie_id JOIN profiles p ON p.id = x.user_id
+           WHERE r.user_id = $1 AND x.user_id <> $1 AND x.reaction = 'like'
+           UNION ALL
+           SELECT 'reply', c.created_at, p.username, p.display_name, p.avatar_url, m.title, c.content, NULL
+           FROM comments c JOIN ratings r ON r.id = c.rating_id JOIN movies m ON m.id = r.movie_id JOIN profiles p ON p.id = c.user_id
+           WHERE r.user_id = $1 AND c.user_id <> $1
+         ) n ORDER BY at DESC NULLS LAST LIMIT 40`,
+        [user.id],
+      ),
+    ],
+    { readOnly: true },
+  )
+  const seenAt = seen[0]?.notifications_seen_at ? Date.parse(seen[0].notifications_seen_at) : 0
+  const rows = items.map((item) => ({ ...item, unread: !!item.at && Date.parse(item.at) > seenAt }))
+  return { items: rows, unread: rows.filter((item) => item.unread).length }
+}
+
+const markNotificationsSeen: Handler = async ({ user }) => {
+  await db()`UPDATE profiles SET notifications_seen_at = NOW() WHERE id = ${user.id}`
+  return { status: 'seen' }
+}
+
+/** Titles on your and your friends' watchlists that none of you have rated yet, most wanted first. */
+const movieNight: Handler = async ({ user, url }) => {
+  const ids = (url.searchParams.get('with') || '').split(',').filter(Boolean).slice(0, 8).map((id) => uuid(id, 'with'))
+  const rows = await db().query(
+    `WITH party AS (
+       SELECT p.id, p.username FROM profiles p
+       WHERE (p.id = $1 OR p.id = ANY($2::uuid[])) AND ${canSeeProfile('p', '$1')}
+     )
+     SELECT ${movieJson} AS movie, COUNT(*)::int AS wanted_by, array_agg(party.username ORDER BY party.username) AS names
+     FROM watchlist w JOIN party ON party.id = w.user_id JOIN movies m ON m.id = w.movie_id
+     WHERE NOT EXISTS (SELECT 1 FROM ratings r WHERE r.movie_id = m.id AND r.user_id IN (SELECT id FROM party))
+     GROUP BY m.id
+     ORDER BY COUNT(*) DESC, MAX(w.created_at) DESC
+     LIMIT 40`,
+    [user.id, ids],
+  )
+  return { titles: rows }
+}
+
+/** Your year in film: totals, favourites and records. Uses the watch date, or the log date when there isn't one. */
+const wrapped: Handler = async ({ user, url }) => {
+  const year = int(url.searchParams.get('year') || new Date().getUTCFullYear(), 'year')
+  if (year < 1900 || year > 2100) throw new HttpError(400, 'year is out of range')
+  const sql = db()
+  const inYear = `EXTRACT(YEAR FROM COALESCE(r.watched_date, r.created_at::date)) = $2`
+  const [totals, best, genres, months, episodes, binge] = await sql.transaction(
+    [
+      sql.query(
+        `SELECT COUNT(*)::int AS titles,
+           COUNT(*) FILTER (WHERE COALESCE(m.media_type, 'movie') = 'movie')::int AS films,
+           COUNT(*) FILTER (WHERE m.media_type = 'tv')::int AS series,
+           ROUND(AVG(r.rating), 1)::float8 AS average,
+           COALESCE(SUM(CASE WHEN COALESCE(m.media_type, 'movie') = 'movie' THEN COALESCE(m.runtime_minutes, 0) END), 0)::int AS film_minutes
+         FROM ratings r JOIN movies m ON m.id = r.movie_id WHERE r.user_id = $1 AND ${inYear}`,
+        [user.id, year],
+      ),
+      sql.query(
+        `SELECT r.rating::float8 AS rating, ${movieJson} AS movie FROM ratings r JOIN movies m ON m.id = r.movie_id
+         WHERE r.user_id = $1 AND ${inYear} ORDER BY r.rating DESC, r.created_at DESC LIMIT 5`,
+        [user.id, year],
+      ),
+      sql.query(
+        `SELECT g.name, COUNT(*)::int AS n FROM ratings r JOIN movies m ON m.id = r.movie_id
+         CROSS JOIN LATERAL unnest(m.genres) AS g(name)
+         WHERE r.user_id = $1 AND ${inYear} GROUP BY g.name ORDER BY n DESC, g.name LIMIT 3`,
+        [user.id, year],
+      ),
+      sql.query(
+        `SELECT EXTRACT(MONTH FROM COALESCE(r.watched_date, r.created_at::date))::int AS month, COUNT(*)::int AS n
+         FROM ratings r WHERE r.user_id = $1 AND ${inYear} GROUP BY 1 ORDER BY 1`,
+        [user.id, year],
+      ),
+      sql`SELECT COUNT(*)::int AS episodes, COALESCE(SUM(COALESCE(runtime_minutes, 45)), 0)::int AS minutes
+          FROM watched_episodes WHERE user_id = ${user.id} AND EXTRACT(YEAR FROM watched_at) = ${year}`,
+      sql`SELECT COUNT(*)::int AS n, (watched_at AT TIME ZONE 'UTC')::date AS day
+          FROM watched_episodes WHERE user_id = ${user.id} AND EXTRACT(YEAR FROM watched_at) = ${year}
+          GROUP BY 2 ORDER BY 1 DESC LIMIT 1`,
+    ],
+    { readOnly: true },
+  )
+  const t = totals[0]
+  return {
+    year,
+    titles: t.titles,
+    films: t.films,
+    series: t.series,
+    average: t.average,
+    hours: Math.round((t.film_minutes + episodes[0].minutes) / 60),
+    episodes: episodes[0].episodes,
+    best: best.map((row) => ({ ...row.movie, rating: row.rating })),
+    genres: genres.map((row) => ({ name: row.name, count: row.n })),
+    months: Array.from({ length: 12 }, (_, i) => months.find((row) => row.month === i + 1)?.n ?? 0),
+    binge: binge[0] ? { episodes: binge[0].n, day: binge[0].day } : null,
+  }
+}
+
+interface AiredEpisode {
+  season_number: number
+  episode_number: number
+  name?: string
+  air_date?: string
+}
+const episodeCache = new Map<number, { at: number; last: AiredEpisode | null }>()
+
+/** Episodes that aired in the last three weeks for series you're following and haven't watched yet. */
+const newEpisodes: Handler = async ({ user }) => {
+  const apiKey = process.env.TMDB_API_KEY
+  if (!apiKey) return { items: [] }
+  const tracked = await db().query(
+    `SELECT ${movieJson} AS movie, MAX(e.season_number * 10000 + e.episode_number)::int AS seen
+     FROM watched_episodes e JOIN movies m ON m.id = e.movie_id
+     WHERE e.user_id = $1 AND e.season_number > 0 AND m.tmdb_id IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM ratings r WHERE r.user_id = $1 AND r.movie_id = m.id AND r.series_status = 'dropped')
+     GROUP BY m.id ORDER BY MAX(e.watched_at) DESC LIMIT 15`,
+    [user.id],
+  )
+  const cutoff = Date.now() - 21 * 24 * 3600 * 1000
+  const items = await Promise.all(
+    tracked.map(async (row) => {
+      const tmdbId = row.movie.tmdb_id as number
+      let cached = episodeCache.get(tmdbId)
+      if (!cached || Date.now() - cached.at > 6 * 3600 * 1000) {
+        try {
+          const res = await fetch(`${TMDB}/tv/${tmdbId}?api_key=${apiKey}`, { signal: AbortSignal.timeout(6000) })
+          const data = res.ok ? ((await res.json()) as { last_episode_to_air?: AiredEpisode | null }) : null
+          cached = { at: Date.now(), last: data?.last_episode_to_air ?? null }
+          episodeCache.set(tmdbId, cached)
+        } catch {
+          return null
+        }
+      }
+      const last = cached.last
+      if (!last?.air_date || Date.parse(last.air_date) < cutoff) return null
+      if (last.season_number * 10000 + last.episode_number <= row.seen) return null
+      return { movie: row.movie, season: last.season_number, episode: last.episode_number, name: last.name ?? null, air_date: last.air_date }
+    }),
+  )
+  return { items: items.filter(Boolean).slice(0, 10) }
+}
+
+const TMDB_GENRES: Record<'movie' | 'tv', Record<string, number>> = {
+  movie: { action: 28, adventure: 12, animation: 16, comedy: 35, crime: 80, documentary: 99, drama: 18, family: 10751, fantasy: 14, history: 36, horror: 27, music: 10402, mystery: 9648, romance: 10749, 'sci-fi': 878, thriller: 53, war: 10752, western: 37 },
+  tv: { action: 10759, animation: 16, comedy: 35, crime: 80, documentary: 99, drama: 18, family: 10751, fantasy: 10765, mystery: 9648, 'sci-fi': 10765, war: 10768, western: 37, reality: 10764, kids: 10762 },
+}
+
+/** Discover filters: genre, decade and length, most popular first. */
+const browse: Handler = async ({ url }) => {
+  const apiKey = process.env.TMDB_API_KEY
+  if (!apiKey) throw new HttpError(503, 'The movie database isn’t connected right now')
+  const type = url.searchParams.get('type') === 'tv' ? 'tv' : 'movie'
+  const params = new URLSearchParams({ sort_by: 'popularity.desc', 'vote_count.gte': type === 'tv' ? '100' : '200' })
+  const genre = TMDB_GENRES[type][url.searchParams.get('genre') || '']
+  if (genre) params.set('with_genres', String(genre))
+  const decade = Number(url.searchParams.get('decade'))
+  if (Number.isInteger(decade) && decade >= 1920 && decade <= 2030) {
+    const field = type === 'tv' ? 'first_air_date' : 'primary_release_date'
+    params.set(`${field}.gte`, `${decade}-01-01`)
+    params.set(`${field}.lte`, `${decade + 9}-12-31`)
+  }
+  const length = url.searchParams.get('length')
+  if (type === 'movie' && length === 'short') params.set('with_runtime.lte', '100')
+  if (type === 'movie' && length === 'medium') {
+    params.set('with_runtime.gte', '100')
+    params.set('with_runtime.lte', '140')
+  }
+  if (type === 'movie' && length === 'long') params.set('with_runtime.gte', '140')
+  return { items: await tmdbRow(`/discover/${type}?${params}`, type, apiKey) }
+}
+
+/** Quick rate deck: the most-voted titles on TMDB (the ones people have most likely seen), minus what you've rated. */
+const quickRateDeck: Handler = async ({ user, url }) => {
+  const apiKey = process.env.TMDB_API_KEY
+  if (!apiKey) throw new HttpError(503, 'The movie database isn’t connected right now')
+  const type = url.searchParams.get('type') === 'tv' ? 'tv' : 'movie'
+  const page = Math.min(250, Math.max(1, Math.trunc(Number(url.searchParams.get('page')) || 1)))
+  const params = new URLSearchParams({ sort_by: 'vote_count.desc' })
+  const decade = Number(url.searchParams.get('decade'))
+  if (Number.isInteger(decade) && decade >= 1920 && decade <= 2030) {
+    const field = type === 'tv' ? 'first_air_date' : 'primary_release_date'
+    params.set(`${field}.gte`, `${decade}-01-01`)
+    params.set(`${field}.lte`, `${decade + 9}-12-31`)
+  }
+  const [lists, rated] = await Promise.all([
+    Promise.all([page * 2 - 1, page * 2].map((p) => tmdbList(`/discover/${type}?${params}&page=${p}`, apiKey))),
+    db()`SELECT m.tmdb_id FROM ratings r JOIN movies m ON m.id = r.movie_id WHERE r.user_id = ${user.id} AND COALESCE(m.media_type, 'movie') = ${type}`,
+  ])
+  const ratedIds = new Set(rated.map((row) => row.tmdb_id as number))
+  const items = lists
+    .flat()
+    .filter((item) => item.poster_path && !ratedIds.has(item.id))
+    .map((item) => toPoster(item as TrendingItem, type))
+  return { items, page }
+}
+
+/* ----------------------------------------------------------------- lists */
+
+const listJson = `json_build_object('id', l.id, 'name', l.name, 'description', l.description, 'is_private', l.is_private,
+  'updated_at', l.updated_at, 'owner', json_build_object('username', o.username, 'display_name', o.display_name),
+  'item_count', (SELECT COUNT(*)::int FROM list_items li WHERE li.list_id = l.id),
+  'covers', COALESCE((SELECT json_agg(x.poster_path) FROM (SELECT m.poster_path FROM list_items li JOIN movies m ON m.id = li.movie_id
+     WHERE li.list_id = l.id AND m.poster_path IS NOT NULL ORDER BY li.added_at DESC LIMIT 4) x), '[]'::json))`
+
+/** A list is visible to its owner, or to anyone who can see the owner's profile when it isn't private. */
+const canSeeList = (viewer: string) => `(l.user_id = ${viewer} OR (NOT l.is_private AND ${canSeeProfile('o', viewer)}))`
+
+const listsFor: Handler = async ({ user, url }) => {
+  const username = url.searchParams.get('user')
+  const rows = await db().query(
+    `SELECT ${listJson} AS list FROM lists l JOIN profiles o ON o.id = l.user_id
+     WHERE ${username ? 'o.username = $2' : 'l.user_id = $1'} AND ${canSeeList('$1')}
+     ORDER BY l.updated_at DESC`,
+    username ? [user.id, username] : [user.id],
+  )
+  return { lists: rows.map((row) => row.list) }
+}
+
+const createList: Handler = async ({ user, body }) => {
+  const name = optText(body.name, 'name', 80)
+  if (!name) throw new HttpError(400, 'Give the list a name')
+  const rows = await db()`
+    INSERT INTO lists (user_id, name, description, is_private)
+    VALUES (${user.id}, ${name}, ${optText(body.description, 'description', 500)}, ${body.is_private === true})
+    RETURNING id`
+  return { id: rows[0].id }
+}
+
+const getList: Handler = async ({ user, params }) => {
+  const id = uuid(params[0], 'list id')
+  const sql = db()
+  const found = await sql.query(
+    `SELECT ${listJson} AS list, l.user_id FROM lists l JOIN profiles o ON o.id = l.user_id WHERE l.id = $2 AND ${canSeeList('$1')}`,
+    [user.id, id],
+  )
+  if (!found[0]) throw new HttpError(404, 'That list is private or no longer exists')
+  const items = await sql.query(
+    `SELECT ${movieJson} AS movie FROM list_items li JOIN movies m ON m.id = li.movie_id WHERE li.list_id = $1 ORDER BY li.added_at DESC`,
+    [id],
+  )
+  return { list: found[0].list, own: found[0].user_id === user.id, items: items.map((row) => row.movie) }
+}
+
+const updateList: Handler = async ({ user, params, body }) => {
+  const name = optText(body.name, 'name', 80)
+  if (!name) throw new HttpError(400, 'Give the list a name')
+  const rows = await db()`
+    UPDATE lists SET name = ${name}, description = ${optText(body.description, 'description', 500)},
+      is_private = ${body.is_private === true}, updated_at = NOW()
+    WHERE id = ${uuid(params[0], 'list id')} AND user_id = ${user.id} RETURNING id`
+  if (!rows[0]) throw new HttpError(404, 'That list no longer exists')
+  return { status: 'saved' }
+}
+
+const deleteList: Handler = async ({ user, params }) => {
+  await db()`DELETE FROM lists WHERE id = ${uuid(params[0], 'list id')} AND user_id = ${user.id}`
+  return { status: 'deleted' }
+}
+
+const setListItem: Handler = async ({ user, params, body }) => {
+  const listId = uuid(params[0], 'list id')
+  const movieId = uuid(body.movie_id, 'movie_id')
+  const sql = db()
+  const own = await sql`SELECT 1 FROM lists WHERE id = ${listId} AND user_id = ${user.id}`
+  if (!own[0]) throw new HttpError(404, 'That list no longer exists')
+  if (body.add === false) await sql`DELETE FROM list_items WHERE list_id = ${listId} AND movie_id = ${movieId}`
+  else await sql`INSERT INTO list_items (list_id, movie_id) VALUES (${listId}, ${movieId}) ON CONFLICT DO NOTHING`
+  await sql`UPDATE lists SET updated_at = NOW() WHERE id = ${listId}`
+  return { status: 'saved' }
+}
+
+/** Your lists, each flagged if it already holds the given title (for "Add to list"). */
+const myListsFor: Handler = async ({ user, url }) => {
+  const movieId = url.searchParams.get('movie_id')
+  const rows = await db().query(
+    `SELECT l.id, l.name, l.is_private, (SELECT COUNT(*)::int FROM list_items li WHERE li.list_id = l.id) AS item_count,
+       ${movieId ? 'EXISTS (SELECT 1 FROM list_items li WHERE li.list_id = l.id AND li.movie_id = $2)' : 'false'} AS contains
+     FROM lists l WHERE l.user_id = $1 ORDER BY l.updated_at DESC`,
+    movieId ? [user.id, uuid(movieId, 'movie_id')] : [user.id],
+  )
+  return { lists: rows }
+}
+
+/* --------------------------------------------------------------- account */
+
+/** Everything stored about you, as a JSON file download. */
+const exportAccount: Handler = async ({ user }) => {
+  const sql = db()
+  const [profile, ratings, watchlist, top5, episodes, follows, followers, comments, reactions, lists] = await sql.transaction(
+    [
+      sql`SELECT id, email, username, display_name, bio, avatar_url, is_private, created_at FROM profiles WHERE id = ${user.id}`,
+      sql.query(`SELECT r.rating::float8, r.description, r.watched_date, r.date_type, r.is_private, r.series_status, r.created_at, ${movieJson} AS title FROM ratings r JOIN movies m ON m.id = r.movie_id WHERE r.user_id = $1 ORDER BY r.created_at`, [user.id]),
+      sql.query(`SELECT w.created_at, ${movieJson} AS title FROM watchlist w JOIN movies m ON m.id = w.movie_id WHERE w.user_id = $1`, [user.id]),
+      sql.query(`SELECT t.rank, ${movieJson} AS title FROM top5_items t JOIN movies m ON m.id = t.movie_id WHERE t.user_id = $1 ORDER BY t.rank`, [user.id]),
+      sql.query(`SELECT m.title, e.season_number, e.episode_number, e.watched_at FROM watched_episodes e JOIN movies m ON m.id = e.movie_id WHERE e.user_id = $1 ORDER BY e.watched_at`, [user.id]),
+      sql`SELECT p.username, f.created_at FROM follows f JOIN profiles p ON p.id = f.following_id WHERE f.follower_id = ${user.id}`,
+      sql`SELECT p.username, f.created_at FROM follows f JOIN profiles p ON p.id = f.follower_id WHERE f.following_id = ${user.id}`,
+      sql`SELECT c.content, c.created_at FROM comments c WHERE c.user_id = ${user.id}`,
+      sql`SELECT x.reaction, x.created_at FROM reactions x WHERE x.user_id = ${user.id}`,
+      sql.query(`SELECT l.name, l.description, l.is_private, COALESCE((SELECT json_agg(m.title) FROM list_items li JOIN movies m ON m.id = li.movie_id WHERE li.list_id = l.id), '[]'::json) AS titles FROM lists l WHERE l.user_id = $1`, [user.id]),
+    ],
+    { readOnly: true },
+  )
+  const body = JSON.stringify({ exported_at: new Date().toISOString(), profile: profile[0], ratings, watchlist, top5, episodes, following: follows, followers, comments, reactions, lists }, null, 2)
+  return new Response(body, {
+    headers: {
+      'Content-Type': 'application/json',
+      'Content-Disposition': `attachment; filename="absolutecinema-${profile[0]?.username ?? 'export'}.json"`,
+      'Cache-Control': 'no-store',
+    },
+  })
+}
+
+/** Deletes your profile and everything attached to it (ratings, lists, follows, photo…) via ON DELETE CASCADE. */
+const deleteAccount: Handler = async ({ user, body }) => {
+  const rows = await db()`SELECT username FROM profiles WHERE id = ${user.id}`
+  if (!rows[0] || body.confirm !== rows[0].username) throw new HttpError(400, 'Type your username to confirm', 'confirm_mismatch')
+  await db()`DELETE FROM profiles WHERE id = ${user.id}`
+  return { status: 'deleted' }
+}
+
 const follow: Handler = async ({ user, params }) => {
   const target = uuid(params[0], 'profile id')
   if (target === user.id) throw new HttpError(400, "You can't follow yourself")
@@ -949,6 +1291,22 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ['GET', /^recommendations$/, recommendations],
   ['GET', /^discover\/(trending-movies|trending-tv|top-movies|top-tv|award-movies|award-tv|because)$/, discoverList],
   ['GET', /^people$/, searchPeople],
+  ['GET', /^notifications$/, notifications],
+  ['PUT', /^notifications\/seen$/, markNotificationsSeen],
+  ['GET', /^movie-night$/, movieNight],
+  ['GET', /^wrapped$/, wrapped],
+  ['GET', /^new-episodes$/, newEpisodes],
+  ['GET', /^browse$/, browse],
+  ['GET', /^quick-rate$/, quickRateDeck],
+  ['GET', /^lists$/, listsFor],
+  ['POST', /^lists$/, createList],
+  ['GET', /^my-lists$/, myListsFor],
+  ['GET', /^lists\/([^/]+)$/, getList],
+  ['PATCH', /^lists\/([^/]+)$/, updateList],
+  ['DELETE', /^lists\/([^/]+)$/, deleteList],
+  ['PUT', /^lists\/([^/]+)\/items$/, setListItem],
+  ['GET', /^account\/export$/, exportAccount],
+  ['DELETE', /^account$/, deleteAccount],
   ['GET', /^profiles\/([^/]+)\/(followers|following)$/, followList],
   ['GET', /^recent-logs$/, recentLogs],
   ['PUT', /^tiers$/, saveTiers],

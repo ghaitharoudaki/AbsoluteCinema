@@ -43,13 +43,13 @@ export default function Privacy() {
         <ul className="mt-3 list-disc space-y-2 pl-5">
           <li className={li}><strong className="text-ink">From your Google account:</strong> your name and email address, used to create your account and recognise you when you sign in. We never see your password.</li>
           <li className={li}><strong className="text-ink">Your profile:</strong> username, display name, bio, profile photo (if you upload one, shrunk to 512 px) and whether your profile is public or private.</li>
-          <li className={li}><strong className="text-ink">What you log:</strong> ratings, notes, watch dates, private logs, episodes ticked off, watchlist, Top 5, tier list order and titles you hid from your picks.</li>
+          <li className={li}><strong className="text-ink">What you log:</strong> ratings, notes, watch dates, how far you got in a series, private logs, episodes ticked off, watchlist, custom lists, Top 5, tier list order and titles you hid from your picks.</li>
           <li className={li}><strong className="text-ink">Social:</strong> who you follow, and the likes and replies you leave on ratings.</li>
         </ul>
 
         <h2 className={h2}>Stored only in your browser</h2>
         <p className={p}>
-          Your light or dark theme and the titles you recently opened from search are kept in your browser’s local storage on that device. They never leave it,
+          Your light or dark theme, the titles you recently opened from search and the titles you skipped in Quick rate are kept in your browser’s local storage on that device. They never leave it,
           and clearing your browser data removes them.
         </p>
 
@@ -71,8 +71,8 @@ export default function Privacy() {
 
         <h2 className={h2}>Your choices</h2>
         <p className={p}>
-          You can edit or delete any rating, remove your profile photo, make your profile or any log private, and sign out at any time. To have your account
-          and everything in it deleted, contact the creator on{' '}
+          You can edit or delete any rating, remove your profile photo, make your profile, any list or any log private, and sign out at any time. Under
+          Edit profile, “Your data” lets you download everything as a file or delete your account and all of it for good. Questions? Reach the creator on{' '}
           <a href={CREATOR_GITHUB} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand underline-offset-2 hover:underline">
             GitHub
           </a>

@@ -6,6 +6,7 @@ import { ensureMovieInDb, fetchMovieDetails } from '../lib/movies'
 import Dialog, { CloseButton } from './Dialog'
 import type { ExistingRating } from '../pages/RateMovie'
 import SeriesTracker from './SeriesTracker'
+import AddToList from './AddToList'
 import type { SeasonInfo } from '../lib/episodes'
 
 interface MovieDetailProps {
@@ -276,6 +277,9 @@ export default function MovieDetail({ movie, onRate, onClose }: MovieDetailProps
               </>
             ) : 'Add to watchlist'}
           </button>
+        )}
+        {user && status && (
+          <AddToList movieId={status.movieId} title={movie.title} ensureMovieId={() => ensureMovieInDb(movie, details)} />
         )}
         <button
           type="button"
