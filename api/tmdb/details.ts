@@ -81,6 +81,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             name: data.next_episode_to_air.name || null,
           }
         : null,
+      last_episode: data.last_episode_to_air
+        ? { season: data.last_episode_to_air.season_number, episode: data.last_episode_to_air.episode_number }
+        : null,
       seasons: (data.seasons || []).map((s: any) => ({
         season_number: s.season_number,
         name: s.name || `Season ${s.season_number}`,

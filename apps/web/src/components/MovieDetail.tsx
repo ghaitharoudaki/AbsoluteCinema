@@ -48,6 +48,7 @@ interface Details {
   seasons?: SeasonInfo[]
   original_language?: string | null
   next_episode?: { season: number; episode: number; air_date: string | null; name: string | null } | null
+  last_episode?: { season: number; episode: number } | null
 }
 
 const POSTER_BASE_URL = 'https://image.tmdb.org/t/p/w400'
@@ -280,6 +281,7 @@ export default function MovieDetail({ movie, onRate, onClose }: MovieDetailProps
                   movieId={status.movieId}
                   details={details}
                   nextEpisode={details.next_episode ?? null}
+                  lastAired={details.last_episode ?? null}
                   isAnime={details.original_language === 'ja' && (details.genres ?? []).includes('Animation')}
                 />
               )}

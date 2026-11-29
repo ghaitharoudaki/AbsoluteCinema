@@ -9,6 +9,7 @@ import {
   formatEpisode,
   saveEpisodes,
   seriesProgress,
+  airedSeasons,
   type EpisodeInfo,
   type EpisodeRef,
   type SeasonInfo,
@@ -23,6 +24,8 @@ interface SeriesTrackerProps {
   details: Parameters<typeof ensureMovieInDb>[1]
   /** From TMDB: the next scheduled episode, if any. */
   nextEpisode?: { season: number; episode: number; air_date: string | null; name: string | null } | null
+  /** From TMDB: the latest episode that has aired. Nothing after it can be ticked. */
+  lastAired?: EpisodeRef | null
   /** Japanese animation: load the filler guide from Jikan. */
   isAnime?: boolean
 }
@@ -30,7 +33,7 @@ interface SeriesTrackerProps {
 const today = () => new Date().toISOString().slice(0, 10)
 
 /** Season checklist: tick episodes, mark a season, see progress and what's next. */
-export default function SeriesTracker({ series, seasons, movieId: initialMovieId, details, nextEpisode = null, isAnime = false }: SeriesTrackerProps) {
+export default function SeriesTracker({ series, seasons, movieId: initialMovieId, details, nextEpisode = null, lastAired = null, isAnime = false }: SeriesTrackerProps) {
   const [guide, setGuide] = useState<FillerGuide | null>(null)
   const [guideState, setGuideState] = useState<'idle' | 'loading' | 'ready' | 'none'>('idle')
   const [hideFiller, setHideFiller] = useState(false)
@@ -74,7 +77,9 @@ export default function SeriesTracker({ series, seasons, movieId: initialMovieId
     () => [...seasons].filter((s) => s.episode_count > 0).sort((a, b) => (a.season_number || 999) - (b.season_number || 999)),
     [seasons],
   )
-  const progress = seriesProgress(seasons, watched)
+  // TMDB counts announced episodes too; progress, next up and catch-up only use aired ones.
+  const airedOnly = useMemo(() => airedSeasons(seasons, lastAired, nextEpisode), [seasons, lastAired, nextEpisode])
+  const progress = seriesProgress(airedOnly, watched)
 
   useEffect(() => setMovieId(initialMovieId), [initialMovieId])
 
@@ -277,7 +282,7 @@ export default function SeriesTracker({ series, seasons, movieId: initialMovieId
                       onChange={() => {
                         void update([{ season: season!, episode: episode.episode_number, runtime: episode.runtime }], !isWatched)
                         if (isWatched) return
-                        const gaps = earlierUnwatched(sortedSeasons, watched, season!, episode.episode_number)
+                        const gaps = earlierUnwatched(airedOnly, watched, season!, episode.episode_number)
                         setCatchUp(gaps.length > 0 ? { refs: gaps, label: formatEpisode({ season: season!, episode: episode.episode_number }) } : null)
                       }}
                       className="h-4 w-4 shrink-0 accent-[rgb(var(--brand))]"

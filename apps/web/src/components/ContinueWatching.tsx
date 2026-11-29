@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, errorMessage } from '../lib/api'
 import { fetchMovieDetails } from '../lib/movies'
-import { fetchWatchedEpisodes, formatEpisode, saveEpisodes, seriesProgress, type EpisodeRef, type SeasonInfo } from '../lib/episodes'
+import { airedSeasons, fetchWatchedEpisodes, formatEpisode, saveEpisodes, seriesProgress, type EpisodeRef, type SeasonInfo } from '../lib/episodes'
 import type { SearchResult } from './MovieSearch'
 
 interface InProgressRow {
@@ -33,10 +33,11 @@ export default function ContinueWatching({ refreshKey, onOpen }: { refreshKey: n
       const built = await Promise.all(
         series.map(async (row) => {
           const [details, watched] = await Promise.all([
-            fetchMovieDetails(row.movie.tmdb_id, 'tv') as Promise<{ seasons?: SeasonInfo[] } | null>,
+            fetchMovieDetails(row.movie.tmdb_id, 'tv') as Promise<{ seasons?: SeasonInfo[]; last_episode?: EpisodeRef | null; next_episode?: EpisodeRef | null } | null>,
             fetchWatchedEpisodes(row.movie.id),
           ])
-          const progress = seriesProgress(details?.seasons ?? [], watched)
+          // Only aired episodes, so "Watched SxEy" never offers one that isn't out yet.
+          const progress = seriesProgress(airedSeasons(details?.seasons ?? [], details?.last_episode, details?.next_episode), watched)
           return {
             row,
             nextUp: progress.nextUp,

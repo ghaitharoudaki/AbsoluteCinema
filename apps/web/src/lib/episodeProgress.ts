@@ -39,5 +39,21 @@ export function seriesProgress(seasons: SeasonInfo[], watched: Set<string>) {
   return { watched: count, total, nextUp, complete: total > 0 && count === total }
 }
 
-export const formatEpisode = ({ season, episode }: EpisodeRef) =>
+/**
+ * Season sizes cut down to what has actually aired. TMDB counts announced episodes in
+ * `episode_count`, so without this "next up" and catch-up could offer unreleased ones.
+ * `lastAired` is TMDB's last_episode_to_air; `nextEpisode` (next_episode_to_air) is the fallback.
+ * Specials (season 0) are left as they are.
+ */
+export function airedSeasons(seasons: SeasonInfo[], lastAired?: EpisodeRef | null, nextEpisode?: EpisodeRef | null): SeasonInfo[] {
+  const limit = lastAired ?? (nextEpisode ? { season: nextEpisode.season, episode: nextEpisode.episode - 1 } : null)
+  if (!limit) return seasons
+  return seasons.map((s) => {
+    if (s.season_number === 0 || s.season_number < limit.season) return s
+    if (s.season_number > limit.season) return { ...s, episode_count: 0 }
+    return { ...s, episode_count: Math.max(0, Math.min(s.episode_count, limit.episode)) }
+  })
+}
+
+export const formatEpisode =({ season, episode }: EpisodeRef) =>
   `S${String(season).padStart(2, '0')}E${String(episode).padStart(2, '0')}`
