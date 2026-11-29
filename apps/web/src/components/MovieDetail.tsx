@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { api, ApiError, errorMessage } from '../lib/api'
 import { useAuth } from '../lib/AuthContext'
+import { useLogFlow } from '../lib/LogFlow'
 import type { SearchResult } from '../components/MovieSearch'
 import { ensureMovieInDb, fetchMovieDetails } from '../lib/movies'
 import Dialog, { CloseButton } from './Dialog'
@@ -56,8 +57,79 @@ function formatMoney(n: number | null) {
   return `$${(n / 1_000_000).toFixed(1)}M`
 }
 
+interface LikeThisItem {
+  tmdb_id: number
+  title: string
+  poster_path: string | null
+  release_year: string | null
+  media_type: 'movie' | 'tv'
+}
+
+/** "More like this": TMDB recommendations for the title, fetched once the row scrolls near view. */
+function MoreLikeThis({ movie, onOpen }: { movie: SearchResult; onOpen: (item: SearchResult) => void }) {
+  const ref = useRef<HTMLElement>(null)
+  const [items, setItems] = useState<LikeThisItem[] | null>(null)
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        setVisible(true)
+        observer.disconnect()
+      }
+    }, { rootMargin: '300px' })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!visible) return
+    let cancelled = false
+    fetch(`/api/tmdb/Recommendations?tmdb_id=${movie.tmdb_id}&media_type=${movie.media_type}`)
+      .then((res) => (res.ok ? res.json() : { results: [] }))
+      .then((data) => !cancelled && setItems(data.results ?? []))
+      .catch(() => !cancelled && setItems([]))
+    return () => {
+      cancelled = true
+    }
+  }, [visible, movie.tmdb_id, movie.media_type])
+
+  if (items && items.length === 0) return <section ref={ref} aria-hidden="true" />
+
+  return (
+    <section ref={ref} aria-labelledby="like-this-title">
+      <h3 id="like-this-title" className="mb-3 text-sm font-bold">
+        More like this
+      </h3>
+      <ul className="rail -mx-6 flex gap-3 overflow-x-auto px-6 pb-1" aria-busy={!items}>
+        {items === null
+          ? Array.from({ length: 6 }, (_, i) => (
+              <li key={i} className="w-24 shrink-0">
+                <div className="skeleton aspect-[2/3] rounded-lg" />
+                <div className="skeleton mt-1.5 h-3 w-4/5 rounded" />
+              </li>
+            ))
+          : items.map((item) => (
+              <li key={item.tmdb_id} className="w-24 shrink-0">
+                <button type="button" onClick={() => onOpen(item)} className="group block w-full rounded-lg text-left" aria-label={`${item.title}${item.release_year ? ` (${item.release_year})` : ''}`}>
+                  <span className="poster block aspect-[2/3] overflow-hidden rounded-lg bg-raised shadow-poster">
+                    <img src={`https://image.tmdb.org/t/p/w200${item.poster_path}`} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                  </span>
+                  <span className="mt-1.5 block truncate text-xs font-semibold" aria-hidden="true">{item.title}</span>
+                  <span className="block text-[11px] text-ink-muted" aria-hidden="true">{item.release_year ?? ''}</span>
+                </button>
+              </li>
+            ))}
+      </ul>
+    </section>
+  )
+}
+
 export default function MovieDetail({ movie, onRate, onClose }: MovieDetailProps) {
   const { user } = useAuth()
+  const { openTitle } = useLogFlow()
   const [details, setDetails] = useState<Details | null>(null)
   const [loading, setLoading] = useState(true)
   const [status, setStatus] = useState<TitleStatus | null>(null)
@@ -262,6 +334,14 @@ export default function MovieDetail({ movie, onRate, onClose }: MovieDetailProps
                   ) : null}
                 </dl>
               )}
+
+              <MoreLikeThis
+                movie={movie}
+                onOpen={(item) => {
+                  onClose()
+                  openTitle(item)
+                }}
+              />
             </>
           )}
         </div>

@@ -99,6 +99,7 @@ export function LogFlowProvider({ children }: { children: ReactNode }) {
 
       {step === 'detail' && movie && (
         <MovieDetail
+          key={`${movie.media_type}-${movie.tmdb_id}`}
           movie={movie}
           onRate={(existing) => {
             setEditing(existing ?? null)

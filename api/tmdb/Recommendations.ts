@@ -41,6 +41,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const lists = await Promise.all(responses.map((response) => response.json()))
+    // Lesser-known titles often have no recommendations yet; TMDB's "similar" list fills the gap.
+    if (seedIds.length === 1 && (lists[0]?.results || []).length === 0) {
+      const similar = await fetch(`${TMDB_BASE_URL}/${media_type}/${seedIds[0]}/similar?api_key=${apiKey}&page=1`)
+      if (similar.ok) lists[0] = await similar.json()
+    }
     const candidates = new Map<number, { item: any; matches: number }>()
     lists.forEach((data) => {
       ;(data.results || []).forEach((item: any) => {
@@ -54,7 +59,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const results = Array.from(candidates.values())
       .sort((a, b) => (b.matches - a.matches) || ((b.item.popularity || 0) - (a.item.popularity || 0)))
-      .slice(0, 12)
+      .filter(({ item }) => item.poster_path && !seedIds.includes(item.id))
+      .slice(0, 20)
       .map(({ item }) => ({
         tmdb_id: item.id,
       title: item.title || item.name,
@@ -63,7 +69,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       media_type,
       }))
 
-    res.setHeader('Cache-Control', 'no-store')
+    res.setHeader('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800')
     return res.status(200).json({ results })
   } catch (err) {
     console.error('TMDB recommendations proxy error:', err)
