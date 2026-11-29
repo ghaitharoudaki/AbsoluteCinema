@@ -7,6 +7,9 @@ import Dialog, { CloseButton } from './Dialog'
 import type { ExistingRating } from '../pages/RateMovie'
 import SeriesTracker from './SeriesTracker'
 import AddToList from './AddToList'
+import RecommendButton from './RecommendButton'
+import ReminderButton from './ReminderButton'
+import ShareCardButton from './ShareCardButton'
 import type { SeasonInfo } from '../lib/episodes'
 
 interface MovieDetailProps {
@@ -289,6 +292,18 @@ export default function MovieDetail({ movie, onRate, onClose }: MovieDetailProps
         )}
         {user && status && (
           <AddToList movieId={status.movieId} title={movie.title} ensureMovieId={() => ensureMovieInDb(movie, details)} />
+        )}
+        {user && status && (
+          <RecommendButton movieId={status.movieId} title={movie.title} ensureMovieId={() => ensureMovieInDb(movie, details)} />
+        )}
+        {user && status && details?.release_date && details.release_date > new Date().toISOString().slice(0, 10) && (
+          <ReminderButton movieId={status.movieId} title={movie.title} releaseDate={details.release_date} ensureMovieId={() => ensureMovieInDb(movie, details)} />
+        )}
+        {user && status?.rating && (
+          <ShareCardButton
+            kind="rating"
+            data={{ title: movie.title, year: movie.release_year, posterPath: movie.poster_path, rating: Number(status.rating.rating), review: status.rating.description, mediaType: movie.media_type }}
+          />
         )}
         <button
           type="button"

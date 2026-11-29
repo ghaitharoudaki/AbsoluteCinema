@@ -5,7 +5,7 @@ import { timeAgo } from '../lib/library'
 import Avatar from './Avatar'
 
 interface Notice {
-  kind: 'follow' | 'like' | 'reply'
+  kind: 'follow' | 'like' | 'reply' | 'recommend' | 'release'
   at: string
   username: string
   display_name: string | null
@@ -78,6 +78,8 @@ export default function NotificationBell({ className }: { className: string }) {
     const who = <strong className="font-semibold text-ink">{n.display_name || n.username}</strong>
     if (n.kind === 'follow') return <>{who} followed you{n.following_back ? '' : '. Tap to follow back.'}</>
     if (n.kind === 'like') return <>{who} liked your rating of <strong className="font-semibold text-ink">{n.title}</strong></>
+    if (n.kind === 'release') return <><strong className="font-semibold text-ink">{n.title}</strong> is out now. You asked to be reminded.</>
+    if (n.kind === 'recommend') return <>{who} recommended <strong className="font-semibold text-ink">{n.title}</strong>{n.detail ? `: “${n.detail}”` : ''}</>
     return <>{who} replied on <strong className="font-semibold text-ink">{n.title}</strong>: “{n.detail}”</>
   }
 

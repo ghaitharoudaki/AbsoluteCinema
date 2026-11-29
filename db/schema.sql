@@ -92,6 +92,28 @@ CREATE TABLE IF NOT EXISTS list_items (
   PRIMARY KEY (list_id, movie_id)
 );
 
+-- Titles recommended from one member to another (only between people linked by a follow).
+CREATE TABLE IF NOT EXISTS title_recommendations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  from_user UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  to_user UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  movie_id UUID NOT NULL REFERENCES movies(id) ON DELETE CASCADE,
+  note VARCHAR(300),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE (from_user, to_user, movie_id),
+  CHECK (from_user <> to_user)
+);
+CREATE INDEX IF NOT EXISTS idx_title_recs_to ON title_recommendations(to_user, created_at DESC);
+
+-- "Remind me when it's out": a notification on release day for upcoming titles.
+CREATE TABLE IF NOT EXISTS release_reminders (
+  user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  movie_id UUID NOT NULL REFERENCES movies(id) ON DELETE CASCADE,
+  release_date DATE NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  PRIMARY KEY (user_id, movie_id)
+);
+
 -- Tier list placement. NULL = the band the score earns; set when the user drags a poster.
 ALTER TABLE ratings ADD COLUMN IF NOT EXISTS tier_override VARCHAR(1);
 ALTER TABLE ratings ADD COLUMN IF NOT EXISTS tier_rank INTEGER;

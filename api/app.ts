@@ -149,6 +149,31 @@ const home: Handler = async ({ user }) => {
   }
 }
 
+/**
+ * Home feed, 20 at a time. `scope=following` keeps only people you follow; `before` pages back in time.
+ * Each row carries your own score for the same title (my_rating) when you've rated it.
+ */
+const feed: Handler = async ({ user, url }) => {
+  const scope = url.searchParams.get('scope') === 'following' ? 'following' : 'all'
+  const before = url.searchParams.get('before')
+  const beforeTs = before && !Number.isNaN(Date.parse(before)) ? new Date(before).toISOString() : null
+  const rows = await db().query(
+    `SELECT r.id, r.movie_id, r.user_id, r.rating::float8 AS rating, r.description, r.created_at, r.is_private,
+       ${movieJson} AS movie,
+       json_build_object('username', p.username, 'avatar_url', p.avatar_url) AS profile,
+       (SELECT mine.rating::float8 FROM ratings mine WHERE mine.user_id = $1 AND mine.movie_id = r.movie_id AND r.user_id <> $1) AS my_rating
+     FROM ratings r JOIN movies m ON m.id = r.movie_id JOIN profiles p ON p.id = r.user_id
+     WHERE ${canSeeRating('r', 'p', '$1')}
+       AND ($2::timestamptz IS NULL OR r.created_at < $2::timestamptz)
+       AND ($3 = 'all' OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = $1 AND f.following_id = r.user_id))
+     ORDER BY r.created_at DESC
+     LIMIT 20`,
+    [user.id, beforeTs, scope],
+  )
+  const social = await socialFor(rows.map((row) => row.id as string))
+  return { ratings: rows, hasMore: rows.length === 20, ...social }
+}
+
 const social: Handler = async ({ user, url }) => {
   const ids = (url.searchParams.get('rating_ids') || '').split(',').filter(Boolean)
   if (ids.length > 100) throw new HttpError(400, 'Too many ratings requested')
@@ -946,6 +971,14 @@ const notifications: Handler = async ({ user }) => {
            SELECT 'reply', c.created_at, p.username, p.display_name, p.avatar_url, m.title, c.content, NULL
            FROM comments c JOIN ratings r ON r.id = c.rating_id JOIN movies m ON m.id = r.movie_id JOIN profiles p ON p.id = c.user_id
            WHERE r.user_id = $1 AND c.user_id <> $1
+           UNION ALL
+           SELECT 'recommend', tr.created_at, p.username, p.display_name, p.avatar_url, m.title, tr.note, NULL
+           FROM title_recommendations tr JOIN movies m ON m.id = tr.movie_id JOIN profiles p ON p.id = tr.from_user
+           WHERE tr.to_user = $1
+           UNION ALL
+           SELECT 'release', rr.release_date::timestamptz, p.username, p.display_name, p.avatar_url, m.title, NULL, NULL
+           FROM release_reminders rr JOIN movies m ON m.id = rr.movie_id JOIN profiles p ON p.id = rr.user_id
+           WHERE rr.user_id = $1 AND rr.release_date <= CURRENT_DATE AND rr.release_date > CURRENT_DATE - 30
          ) n ORDER BY at DESC NULLS LAST LIMIT 40`,
         [user.id],
       ),
@@ -1261,6 +1294,74 @@ const deleteAccount: Handler = async ({ user, body }) => {
   return { status: 'deleted' }
 }
 
+/* ------------------------------------------------- recommend to friends */
+
+/** Recommend a title to people who follow you or whom you follow. Re-sending updates the note and date. */
+const sendRecommendation: Handler = async ({ user, body }) => {
+  const movieId = uuid(body.movie_id, 'movie_id')
+  const to = Array.isArray(body.to) ? body.to : []
+  if (to.length === 0 || to.length > 50) throw new HttpError(400, 'Pick 1 to 50 people')
+  const recipients = to.map((id) => uuid(id, 'to'))
+  const note = optText(body.note, 'note', 300)
+  const rows = await db().query(
+    `INSERT INTO title_recommendations (from_user, to_user, movie_id, note)
+     SELECT $1, p.id, $2, $3 FROM profiles p
+     WHERE p.id = ANY($4::uuid[]) AND p.id <> $1
+       AND (EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = p.id AND f.following_id = $1)
+         OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = $1 AND f.following_id = p.id))
+     ON CONFLICT (from_user, to_user, movie_id) DO UPDATE SET note = EXCLUDED.note, created_at = NOW()
+     RETURNING to_user`,
+    [user.id, movieId, note, recipients],
+  )
+  return { sent: rows.length }
+}
+
+/** Titles friends recommended to you, newest first, minus ones you've already rated. */
+const recommendedToMe: Handler = async ({ user }) => {
+  const rows = await db().query(
+    `SELECT tr.id, tr.note, tr.created_at, ${movieJson} AS movie,
+       json_build_object('username', p.username, 'display_name', p.display_name, 'avatar_url', p.avatar_url) AS sender
+     FROM title_recommendations tr
+     JOIN movies m ON m.id = tr.movie_id
+     JOIN profiles p ON p.id = tr.from_user
+     WHERE tr.to_user = $1
+       AND NOT EXISTS (SELECT 1 FROM ratings r WHERE r.user_id = $1 AND r.movie_id = tr.movie_id)
+     ORDER BY tr.created_at DESC
+     LIMIT 30`,
+    [user.id],
+  )
+  return { items: rows }
+}
+
+const dismissRecommendationFromFriend: Handler = async ({ user, params }) => {
+  await db()`DELETE FROM title_recommendations WHERE id = ${uuid(params[0], 'id')} AND to_user = ${user.id}`
+  return { status: 'dismissed' }
+}
+
+/* ------------------------------------------------------ release reminders */
+
+const reminderStatus: Handler = async ({ user, url }) => {
+  const movieId = url.searchParams.get('movie_id')
+  if (!movieId) return { on: false }
+  const rows = await db()`SELECT 1 FROM release_reminders WHERE user_id = ${user.id} AND movie_id = ${uuid(movieId, 'movie_id')}`
+  return { on: rows.length > 0 }
+}
+
+const setReminder: Handler = async ({ user, body }) => {
+  const movieId = uuid(body.movie_id, 'movie_id')
+  const date = optDate(body.release_date, 'release_date')
+  if (!date) throw new HttpError(400, 'release_date is required')
+  await db()`
+    INSERT INTO release_reminders (user_id, movie_id, release_date) VALUES (${user.id}, ${movieId}, ${date})
+    ON CONFLICT (user_id, movie_id) DO UPDATE SET release_date = EXCLUDED.release_date`
+  return { on: true }
+}
+
+const removeReminder: Handler = async ({ user, params }) => {
+  await db()`DELETE FROM release_reminders WHERE user_id = ${user.id} AND movie_id = ${uuid(params[0], 'movie_id')}`
+  return { on: false }
+}
+
 const follow: Handler = async ({ user, params }) => {
   const target = uuid(params[0], 'profile id')
   if (target === user.id) throw new HttpError(400, "You can't follow yourself")
@@ -1300,6 +1401,13 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ['PUT', /^series-progress$/, seriesProgress],
   ['GET', /^discover\/(trending-movies|trending-tv|top-movies|top-tv|award-movies|award-tv|because)$/, discoverList],
   ['GET', /^people$/, searchPeople],
+  ['GET', /^reminders$/, reminderStatus],
+  ['PUT', /^reminders$/, setReminder],
+  ['DELETE', /^reminders\/([^/]+)$/, removeReminder],
+  ['GET', /^feed$/, feed],
+  ['POST', /^recommend$/, sendRecommendation],
+  ['GET', /^recommended-to-me$/, recommendedToMe],
+  ['DELETE', /^recommended-to-me\/([^/]+)$/, dismissRecommendationFromFriend],
   ['GET', /^notifications$/, notifications],
   ['PUT', /^notifications\/seen$/, markNotificationsSeen],
   ['GET', /^movie-night$/, movieNight],

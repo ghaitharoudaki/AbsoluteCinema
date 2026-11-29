@@ -11,6 +11,7 @@ import MovieDetail from '../components/MovieDetail'
 import TierList from '../components/TierList'
 import BadgeIcons, { type Badge } from '../components/BadgeIcons'
 import LockIcon from '../components/LockIcon'
+import ShareCardButton from '../components/ShareCardButton'
 import FollowListDialog from '../components/FollowListDialog'
 import RatingHistogram from '../components/RatingHistogram'
 import RateMovie from './RateMovie'
@@ -394,7 +395,12 @@ export default function Profile() {
                 {isOwnProfile ? 'Your all-time favorites. Used to match your taste with friends.' : `${name}'s all-time favorites.`}
               </p>
             </div>
-            {isOwnProfile && <span className="shrink-0 text-sm text-ink-muted tabular">{top5.length} of 5 picked</span>}
+            {isOwnProfile && (
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
+                <span className="text-sm text-ink-muted tabular">{top5.length} of 5 picked</span>
+                {top5.length > 0 && <ShareCardButton kind="top5" name={name} items={top5.map((m) => ({ title: m.title, posterPath: m.poster_path }))} />}
+              </div>
+            )}
           </div>
           <Top5Picker
             items={top5}
