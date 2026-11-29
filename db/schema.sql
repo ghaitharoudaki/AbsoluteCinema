@@ -105,6 +105,25 @@ CREATE TABLE IF NOT EXISTS title_recommendations (
 );
 CREATE INDEX IF NOT EXISTS idx_title_recs_to ON title_recommendations(to_user, created_at DESC);
 
+-- Direct messages between friends. A message is text, a title (recommendation), or both.
+CREATE TABLE IF NOT EXISTS messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  from_user UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  to_user UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  movie_id UUID REFERENCES movies(id) ON DELETE CASCADE,
+  body VARCHAR(1000),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  read_at TIMESTAMPTZ,
+  CHECK (from_user <> to_user),
+  CHECK (movie_id IS NOT NULL OR body IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS idx_messages_to ON messages(to_user, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_messages_from ON messages(from_user, created_at DESC);
+-- Earlier title recommendations become chat messages (same id, so this runs once).
+INSERT INTO messages (id, from_user, to_user, movie_id, body, created_at, read_at)
+SELECT id, from_user, to_user, movie_id, note, created_at, created_at FROM title_recommendations
+ON CONFLICT (id) DO NOTHING;
+
 -- "Remind me when it's out": a notification on release day for upcoming titles.
 CREATE TABLE IF NOT EXISTS release_reminders (
   user_id UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,

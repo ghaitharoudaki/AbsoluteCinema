@@ -971,10 +971,7 @@ const notifications: Handler = async ({ user }) => {
            SELECT 'reply', c.created_at, p.username, p.display_name, p.avatar_url, m.title, c.content, NULL
            FROM comments c JOIN ratings r ON r.id = c.rating_id JOIN movies m ON m.id = r.movie_id JOIN profiles p ON p.id = c.user_id
            WHERE r.user_id = $1 AND c.user_id <> $1
-           UNION ALL
-           SELECT 'recommend', tr.created_at, p.username, p.display_name, p.avatar_url, m.title, tr.note, NULL
-           FROM title_recommendations tr JOIN movies m ON m.id = tr.movie_id JOIN profiles p ON p.id = tr.from_user
-           WHERE tr.to_user = $1
+
            UNION ALL
            SELECT 'release', rr.release_date::timestamptz, p.username, p.display_name, p.avatar_url, m.title, NULL, NULL
            FROM release_reminders rr JOIN movies m ON m.id = rr.movie_id JOIN profiles p ON p.id = rr.user_id
@@ -1304,38 +1301,98 @@ const sendRecommendation: Handler = async ({ user, body }) => {
   const recipients = to.map((id) => uuid(id, 'to'))
   const note = optText(body.note, 'note', 300)
   const rows = await db().query(
-    `INSERT INTO title_recommendations (from_user, to_user, movie_id, note)
+    `INSERT INTO messages (from_user, to_user, movie_id, body)
      SELECT $1, p.id, $2, $3 FROM profiles p
-     WHERE p.id = ANY($4::uuid[]) AND p.id <> $1
-       AND (EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = p.id AND f.following_id = $1)
-         OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = $1 AND f.following_id = p.id))
-     ON CONFLICT (from_user, to_user, movie_id) DO UPDATE SET note = EXCLUDED.note, created_at = NOW()
+     WHERE p.id = ANY($4::uuid[]) AND p.id <> $1 AND ${friendSql('$1', 'p.id')}
      RETURNING to_user`,
     [user.id, movieId, note, recipients],
   )
   return { sent: rows.length }
 }
 
-/** Titles friends recommended to you, newest first, minus ones you've already rated. */
-const recommendedToMe: Handler = async ({ user }) => {
+/* ------------------------------------------------------------- messages */
+
+/** Friends = either of you follows the other. Only friends can message each other. */
+const friendSql = (a: string, b: string) =>
+  `(EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ${a} AND f.following_id = ${b})
+    OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ${b} AND f.following_id = ${a}))`
+
+const messageJson = `json_build_object(
+  'id', msg.id, 'from_me', msg.from_user = $1, 'body', msg.body, 'created_at', msg.created_at, 'read_at', msg.read_at,
+  'movie', CASE WHEN m.id IS NULL THEN NULL ELSE ${movieJson} END,
+  'my_rating', (SELECT r.rating::float8 FROM ratings r WHERE r.user_id = $1 AND r.movie_id = msg.movie_id))`
+
+/** Your chats, newest first: the other person, the last message and how many you haven't read. */
+const conversations: Handler = async ({ user }) => {
   const rows = await db().query(
-    `SELECT tr.id, tr.note, tr.created_at, ${movieJson} AS movie,
-       json_build_object('username', p.username, 'display_name', p.display_name, 'avatar_url', p.avatar_url) AS sender
-     FROM title_recommendations tr
-     JOIN movies m ON m.id = tr.movie_id
-     JOIN profiles p ON p.id = tr.from_user
-     WHERE tr.to_user = $1
-       AND NOT EXISTS (SELECT 1 FROM ratings r WHERE r.user_id = $1 AND r.movie_id = tr.movie_id)
-     ORDER BY tr.created_at DESC
-     LIMIT 30`,
+    `WITH mine AS (
+       SELECT msg.*, CASE WHEN msg.from_user = $1 THEN msg.to_user ELSE msg.from_user END AS partner
+       FROM messages msg WHERE msg.from_user = $1 OR msg.to_user = $1
+     ), last AS (
+       SELECT DISTINCT ON (partner) * FROM mine ORDER BY partner, created_at DESC
+     )
+     SELECT p.id, p.username, p.display_name, p.avatar_url,
+       l.body, l.from_user = $1 AS from_me, l.created_at, mv.title AS movie_title,
+       (SELECT count(*)::int FROM mine u WHERE u.partner = l.partner AND u.to_user = $1 AND u.read_at IS NULL) AS unread
+     FROM last l JOIN profiles p ON p.id = l.partner LEFT JOIN movies mv ON mv.id = l.movie_id
+     ORDER BY l.created_at DESC
+     LIMIT 60`,
     [user.id],
   )
-  return { items: rows }
+  return { conversations: rows, unread: rows.reduce((sum, row) => sum + Number(row.unread), 0) }
 }
 
-const dismissRecommendationFromFriend: Handler = async ({ user, params }) => {
-  await db()`DELETE FROM title_recommendations WHERE id = ${uuid(params[0], 'id')} AND to_user = ${user.id}`
-  return { status: 'dismissed' }
+const unreadMessages: Handler = async ({ user }) => {
+  const rows = await db()`SELECT count(*)::int AS n FROM messages WHERE to_user = ${user.id} AND read_at IS NULL`
+  return { unread: rows[0]?.n ?? 0 }
+}
+
+/** One chat, oldest first (50 at a time, `before` pages back). Opening it marks their messages read. */
+const thread: Handler = async ({ user, params, url }) => {
+  const sql = db()
+  const people = await sql`SELECT id, username, display_name, avatar_url FROM profiles WHERE lower(username) = lower(${decodeURIComponent(params[0])})`
+  const partner = people[0]
+  if (!partner) throw new HttpError(404, 'No one with that username')
+  const before = url.searchParams.get('before')
+  const beforeTs = before && !Number.isNaN(Date.parse(before)) ? new Date(before).toISOString() : null
+  const [rows, friends] = await sql.transaction([
+    sql.query(
+      `SELECT * FROM (
+         SELECT ${messageJson} AS message, msg.created_at FROM messages msg LEFT JOIN movies m ON m.id = msg.movie_id
+         WHERE ((msg.from_user = $1 AND msg.to_user = $2) OR (msg.from_user = $2 AND msg.to_user = $1))
+           AND ($3::timestamptz IS NULL OR msg.created_at < $3::timestamptz)
+         ORDER BY msg.created_at DESC LIMIT 50
+       ) x ORDER BY created_at ASC`,
+      [user.id, partner.id, beforeTs],
+    ),
+    sql.query(`SELECT ${friendSql('$1', '$2')} AS ok`, [user.id, partner.id]),
+    sql`UPDATE messages SET read_at = NOW() WHERE to_user = ${user.id} AND from_user = ${partner.id} AND read_at IS NULL`,
+  ])
+  return { partner, canMessage: !!friends[0]?.ok, messages: rows.map((row) => row.message), hasMore: rows.length === 50 }
+}
+
+const sendMessage: Handler = async ({ user, body }) => {
+  const text = optText(body.body, 'body', 1000)
+  const movieId = body.movie_id == null ? null : uuid(body.movie_id, 'movie_id')
+  if (!text && !movieId) throw new HttpError(400, 'Write something or pick a title')
+  const sql = db()
+  const rows = await sql.query(
+    `WITH sent AS (
+       INSERT INTO messages (from_user, to_user, movie_id, body)
+       SELECT $1, p.id, $2, $3 FROM profiles p
+       WHERE lower(p.username) = lower($4) AND p.id <> $1 AND ${friendSql('$1', 'p.id')}
+       RETURNING *
+     )
+     SELECT ${messageJson} AS message FROM sent msg LEFT JOIN movies m ON m.id = msg.movie_id`,
+    [user.id, movieId, text, String(body.to ?? '')],
+  )
+  if (!rows[0]) throw new HttpError(403, 'You can message people you follow or who follow you')
+  return { message: rows[0].message }
+}
+
+const deleteMessage: Handler = async ({ user, params }) => {
+  await db()`DELETE FROM messages WHERE id = ${uuid(params[0], 'id')} AND from_user = ${user.id}`
+  return { status: 'deleted' }
 }
 
 /* ------------------------------------------------------ release reminders */
@@ -1406,8 +1463,11 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ['DELETE', /^reminders\/([^/]+)$/, removeReminder],
   ['GET', /^feed$/, feed],
   ['POST', /^recommend$/, sendRecommendation],
-  ['GET', /^recommended-to-me$/, recommendedToMe],
-  ['DELETE', /^recommended-to-me\/([^/]+)$/, dismissRecommendationFromFriend],
+  ['GET', /^conversations$/, conversations],
+  ['GET', /^messages\/unread$/, unreadMessages],
+  ['GET', /^messages\/([^/]+)$/, thread],
+  ['POST', /^messages$/, sendMessage],
+  ['DELETE', /^message\/([^/]+)$/, deleteMessage],
   ['GET', /^notifications$/, notifications],
   ['PUT', /^notifications\/seen$/, markNotificationsSeen],
   ['GET', /^movie-night$/, movieNight],

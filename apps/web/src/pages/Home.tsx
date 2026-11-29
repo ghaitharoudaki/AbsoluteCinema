@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { useMe } from '../lib/MeContext'
@@ -11,6 +11,7 @@ import ContinueWatching from '../components/ContinueWatching'
 import Avatar from '../components/Avatar'
 import LockIcon from '../components/LockIcon'
 import { toSearchResult, type PosterItem } from '../components/PosterRail'
+import RecommendButton from '../components/RecommendButton'
 
 interface Movie extends PosterItem {
   id: string
@@ -179,6 +180,20 @@ export default function Home() {
       .catch(() => setTheaters([]))
   }, [])
 
+  // Load the next page when the end of the feed scrolls into view.
+  const sentinelRef = useRef<HTMLDivElement>(null)
+  const loadMoreRef = useRef(loadMore)
+  loadMoreRef.current = loadMore
+  useEffect(() => {
+    const el = sentinelRef.current
+    if (!el || loadingMore) return
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) void loadMoreRef.current()
+    }, { rootMargin: '400px' })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [hasMore, loading, loadingMore, ratings.length])
+
   const reloadSocial = async (ratingId: string) => {
     applySocial(await api<SocialData>(`social?rating_ids=${ratingId}`), [ratingId], true)
   }
@@ -232,32 +247,24 @@ export default function Home() {
                 : 'Quiet week in the group. Log something and get the conversation going.'}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to="/discover" className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold transition-colors hover:border-ink-muted">
-            Find something to watch
-          </Link>
-          <Link to="/people" className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold transition-colors hover:border-ink-muted">
-            Find people
-          </Link>
-          <Link to="/quick-rate" className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold transition-colors hover:border-ink-muted">
-            Quick rate what you’ve seen
-          </Link>
-          <Link to="/movie-night" className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold transition-colors hover:border-ink-muted">
-            Plan a movie night
-          </Link>
-          <button
-            type="button"
-            onClick={openSearch}
-            className="rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-on-brand transition-colors hover:bg-brand-hover md:hidden"
-          >
-            Log a film
-          </button>
-        </div>
+        <nav aria-label="Shortcuts" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
+          {([
+            ['/discover', 'Find something', 'M12 21a9 9 0 100-18 9 9 0 000 18zM15.5 8.5l-2 5-5 2 2-5z'],
+            ['/quick-rate', 'Quick rate', 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z'],
+            ['/movie-night', 'Movie night', 'M4 6h16v10H4zM8 20h8M12 16v4'],
+            ['/messages', 'Messages', 'M4 5h16v11H9l-5 4z'],
+          ] as const).map(([to, label, d]) => (
+            <Link key={to} to={to} className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm font-semibold transition-colors hover:border-ink-muted sm:rounded-full sm:py-2">
+              <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0 text-brand" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d={d} />
+              </svg>
+              {label}
+            </Link>
+          ))}
+        </nav>
       </section>
 
       <NewEpisodes onOpen={openTitle} />
-
-      <RecommendedToYou onOpen={openTitle} />
 
       <ContinueWatching refreshKey={version} onOpen={openTitle} />
 
@@ -302,22 +309,33 @@ export default function Home() {
 
           <ol className="mt-5 space-y-3" aria-busy={loading}>
             {loading
-              ? Array.from({ length: 3 }, (_, i) => <li key={i} className="skeleton h-36 rounded-2xl" />)
+              ? Array.from({ length: 3 }, (_, i) => <li key={i} className="skeleton h-44 rounded-2xl" />)
               : ratings.length > 0
-                ? ratings.map((rating) => (
-                    <FeedCard
-                      key={rating.id}
-                      rating={rating}
-                      reactions={reactions[rating.id]}
-                      comments={comments[rating.id] ?? []}
-                      myId={user?.id}
-                      onOpen={() => openTitle(toSearchResult(rating.movie))}
-                      onReact={(kind) => void toggleReaction(rating.id, kind)}
-                      onComment={(content) => addComment(rating.id, content)}
-                      onDeleteComment={(comment) => void deleteComment(comment)}
-                      onSave={rating.user_id !== user?.id && rating.my_rating == null ? () => void saveToWatchlist(rating) : undefined}
-                    />
-                  ))
+                ? ratings.map((rating, i) => {
+                    const label = feedDay(rating.created_at)
+                    const showLabel = i === 0 || feedDay(ratings[i - 1].created_at) !== label
+                    return (
+                      <Fragment key={rating.id}>
+                        {showLabel && (
+                          <li className={`flex items-center gap-3 ${i === 0 ? '' : 'pt-4'}`}>
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">{label}</h3>
+                            <span className="h-px flex-1 bg-line" aria-hidden="true" />
+                          </li>
+                        )}
+                        <FeedCard
+                          rating={rating}
+                          reactions={reactions[rating.id]}
+                          comments={comments[rating.id] ?? []}
+                          myId={user?.id}
+                          onOpen={() => openTitle(toSearchResult(rating.movie))}
+                          onReact={(kind) => void toggleReaction(rating.id, kind)}
+                          onComment={(content) => addComment(rating.id, content)}
+                          onDeleteComment={(comment) => void deleteComment(comment)}
+                          onSave={rating.user_id !== user?.id && rating.my_rating == null ? () => void saveToWatchlist(rating) : undefined}
+                        />
+                      </Fragment>
+                    )
+                  })
                 : (
                     <li className="rounded-2xl border border-dashed border-line px-6 py-10 text-center">
                       <p className="font-display text-2xl font-extrabold">{scope === 'following' ? 'Nothing from people you follow' : 'The screen is dark'}</p>
@@ -329,15 +347,18 @@ export default function Home() {
                   )}
           </ol>
           {!loading && hasMore && (
-            <button
-              type="button"
-              onClick={() => void loadMore()}
-              disabled={loadingMore}
-              className="mt-4 w-full rounded-full border border-line py-2.5 text-sm font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink disabled:cursor-wait disabled:opacity-60"
-            >
-              {loadingMore ? 'Loading…' : 'Show older ratings'}
-            </button>
+            <div ref={sentinelRef}>
+              <button
+                type="button"
+                onClick={() => void loadMore()}
+                disabled={loadingMore}
+                className="mt-4 w-full rounded-full border border-line py-2.5 text-sm font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink disabled:cursor-wait disabled:opacity-60"
+              >
+                {loadingMore ? 'Loading older ratings…' : 'Show older ratings'}
+              </button>
+            </div>
           )}
+          {!loading && !hasMore && ratings.length > 5 && <p className="mt-6 text-center text-xs text-ink-muted">You’re all caught up.</p>}
         </div>
 
         <aside className="min-w-0 space-y-10 lg:sticky lg:top-24 lg:self-start">
@@ -417,14 +438,37 @@ interface FeedCardProps {
   onSave?: () => void
 }
 
+/** "Today", "Yesterday", a weekday within the week, then the date. */
+function feedDay(iso: string) {
+  const d = new Date(iso)
+  const now = new Date()
+  const days = Math.floor((new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 864e5)
+  if (days <= 0) return 'Today'
+  if (days === 1) return 'Yesterday'
+  if (days < 7) return d.toLocaleDateString(undefined, { weekday: 'long' })
+  return d.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' })
+}
+
+/** How your score compares with theirs, in words. */
+function compare(theirs: number, mine: number) {
+  const diff = Math.round((mine - theirs) * 10) / 10
+  if (Math.abs(diff) <= 0.5) return 'You agree'
+  return diff > 0 ? `You liked it more (+${diff.toFixed(1)})` : `You liked it less (${diff.toFixed(1)})`
+}
+
 function FeedCard({ rating, reactions, comments, myId, onOpen, onReact, onComment, onDeleteComment, onSave }: FeedCardProps) {
   const [replying, setReplying] = useState(false)
   const [draft, setDraft] = useState('')
   const [posting, setPosting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showAll, setShowAll] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const [saved, setSaved] = useState(false)
   const username = rating.profile?.username || 'A friend'
+  const isMine = rating.user_id === myId
   const visibleComments = showAll ? comments : comments.slice(-2)
+  const score = Number(rating.rating)
+  const longReview = (rating.description?.length ?? 0) > 180
 
   const submit = async () => {
     const content = draft.trim()
@@ -441,6 +485,8 @@ function FeedCard({ rating, reactions, comments, myId, onOpen, onReact, onCommen
     }
   }
 
+  const action = 'flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition-colors'
+
   const reactionButton = (kind: 'like' | 'dislike') => {
     const active = reactions?.mine === kind
     const count = kind === 'like' ? reactions?.likes ?? 0 : reactions?.dislikes ?? 0
@@ -450,140 +496,167 @@ function FeedCard({ rating, reactions, comments, myId, onOpen, onReact, onCommen
         onClick={() => onReact(kind)}
         aria-pressed={active}
         aria-label={`${kind === 'like' ? 'Like' : 'Dislike'} (${count})`}
-        className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors ${
-          active ? 'bg-brand/15 text-brand' : 'text-ink-muted hover:bg-raised hover:text-ink'
-        }`}
+        className={`${action} ${active ? 'bg-brand/15 text-brand' : 'text-ink-muted hover:bg-raised hover:text-ink'}`}
       >
         <svg viewBox="0 0 24 24" className={`h-4 w-4 transition-transform ${kind === 'dislike' ? 'rotate-180' : ''} ${active ? 'scale-110' : ''}`} fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} aria-hidden="true">
           <path strokeLinejoin="round" d="M7 11v9H4v-9h3zm0 0l4-8a2 2 0 012 2v4h5.5a2 2 0 012 2.3l-1.2 7A2 2 0 0117.3 20H7" />
         </svg>
-        <span className="tabular">{count}</span>
+        {count > 0 && <span className="tabular">{count}</span>}
       </button>
     )
   }
 
   return (
-    <li className="rounded-2xl border border-line bg-surface p-4">
-      <div className="flex items-center gap-2.5 text-sm">
-        <Link to={`/profile/${username}`} className="flex min-w-0 items-center gap-2.5 rounded-full">
-          <Avatar url={rating.profile?.avatar_url} name={username} className="h-7 w-7 text-xs" />
-          <span className="truncate font-semibold hover:underline">{username}</span>
-        </Link>
-        <span className="text-ink-muted">rated</span>
-        {rating.is_private && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-raised px-2 py-0.5 text-xs font-semibold text-ink-muted" title="Private log: only you can see it">
-            <LockIcon className="h-3 w-3" />
-            Only you
-          </span>
-        )}
-        <time dateTime={rating.created_at} title={new Date(rating.created_at).toLocaleString()} className="ml-auto shrink-0 text-xs text-ink-muted">
-          {timeAgo(rating.created_at)}
-        </time>
+    <li className="overflow-hidden rounded-2xl border border-line bg-surface transition-colors hover:border-ink-muted/40">
+      <div className="flex gap-4 p-4">
+        <button type="button" onClick={onOpen} aria-label={`Open ${rating.movie.title}`} className="poster h-32 w-[5.5rem] shrink-0 overflow-hidden rounded-xl bg-raised shadow-poster sm:h-36 sm:w-24">
+          {rating.movie.poster_path ? (
+            <img src={`https://image.tmdb.org/t/p/w342${rating.movie.poster_path}`} alt="" loading="lazy" className="h-full w-full object-cover" />
+          ) : (
+            <span className="flex h-full items-center justify-center p-2 text-center text-xs text-ink-muted">{rating.movie.title}</span>
+          )}
+        </button>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 text-sm">
+            <Link to={`/profile/${username}`} className="flex min-w-0 items-center gap-2 rounded-full">
+              <Avatar url={rating.profile?.avatar_url} name={username} className="h-6 w-6 text-[10px]" />
+              <span className="truncate font-semibold hover:underline">{isMine ? 'You' : username}</span>
+            </Link>
+            {rating.is_private && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-raised px-2 py-0.5 text-[11px] font-semibold text-ink-muted" title="Private log: only you can see it">
+                <LockIcon className="h-3 w-3" />
+                Only you
+              </span>
+            )}
+            <time dateTime={rating.created_at} title={new Date(rating.created_at).toLocaleString()} className="ml-auto shrink-0 text-xs text-ink-muted">
+              {timeAgo(rating.created_at)}
+            </time>
+          </div>
+
+          <div className="mt-2 flex items-start gap-3">
+            <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
+              <span className="line-clamp-2 block font-display text-2xl font-extrabold leading-[1.05] transition-colors hover:text-brand">{rating.movie.title}</span>
+              <span className="mt-1 block text-xs text-ink-muted">{rating.movie.release_year ?? 'Year unknown'}{rating.movie.media_type === 'tv' ? ', series' : ', film'}</span>
+            </button>
+            <span className="ticket shrink-0 text-2xl" aria-label={`Rated ${score.toFixed(1)} out of 10`}>{score.toFixed(1)}</span>
+          </div>
+
+          {rating.my_rating != null && (
+            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-raised px-2.5 py-1 text-[11px] font-semibold text-ink-muted">
+              <span className="tabular text-ink">You: {Number(rating.my_rating).toFixed(1)}</span>
+              <span aria-hidden="true">·</span>
+              {compare(score, Number(rating.my_rating))}
+            </p>
+          )}
+
+          {rating.description && (
+            <blockquote className="mt-2.5 border-l-2 border-brand/50 pl-3 text-sm leading-relaxed text-ink/90">
+              <p className={expanded ? 'whitespace-pre-wrap' : 'line-clamp-3'}>{rating.description}</p>
+              {longReview && (
+                <button type="button" onClick={() => setExpanded((v) => !v)} className="mt-0.5 text-xs font-semibold text-ink-muted hover:text-ink">
+                  {expanded ? 'Show less' : 'Read more'}
+                </button>
+              )}
+            </blockquote>
+          )}
+        </div>
       </div>
 
-      <button type="button" onClick={onOpen} className="mt-3 flex w-full gap-4 rounded-lg text-left">
-        <span className="h-[5.25rem] w-14 shrink-0 overflow-hidden rounded-lg bg-raised">
-          {rating.movie.poster_path && <img src={`https://image.tmdb.org/t/p/w200${rating.movie.poster_path}`} alt="" loading="lazy" className="h-full w-full object-cover" />}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold">{rating.movie.title}</span>
-          <span className="block text-xs text-ink-muted">{rating.movie.release_year ?? 'Year unknown'}{rating.movie.media_type === 'tv' ? ', series' : ''}</span>
-          {rating.description && <span className="mt-1.5 line-clamp-2 block text-sm leading-relaxed text-ink-muted">“{rating.description}”</span>}
-        </span>
-        <span className="flex shrink-0 flex-col items-end gap-1 self-start">
-          <span className="ticket text-xl">{Number(rating.rating).toFixed(1)}</span>
-          {rating.my_rating != null && (
-            <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] font-semibold text-ink-muted tabular" title="Your score for this title">
-              You: {Number(rating.my_rating).toFixed(1)}
-            </span>
-          )}
-        </span>
-      </button>
-
-      <div className="mt-3 flex items-center gap-1 border-t border-line pt-3">
+      <div className="flex items-center gap-0.5 border-t border-line px-2 py-1">
         {reactionButton('like')}
         {reactionButton('dislike')}
-        {onSave && (
-          <button
-            type="button"
-            onClick={onSave}
-            aria-label={`Save ${rating.movie.title} to your watchlist`}
-            title="Save to watchlist"
-            className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold text-ink-muted transition-colors hover:bg-raised hover:text-ink"
-          >
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-              <path strokeLinejoin="round" d="M6 3h12v18l-6-4-6 4z" />
-            </svg>
-            Save
-          </button>
-        )}
         <button
           type="button"
           onClick={() => setReplying((value) => !value)}
           aria-expanded={replying}
-          className="ml-auto flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+          className={`${action} ${replying ? 'bg-raised text-ink' : 'text-ink-muted hover:bg-raised hover:text-ink'}`}
         >
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
             <path strokeLinejoin="round" d="M4 5h16v11H9l-5 4z" />
           </svg>
-          {comments.length > 0 ? `${comments.length} ${comments.length === 1 ? 'reply' : 'replies'}` : 'Reply'}
+          {comments.length > 0 ? comments.length : 'Reply'}
+          {comments.length > 0 && <span className="sr-only"> {comments.length === 1 ? 'reply' : 'replies'}</span>}
         </button>
+        <span className="ml-auto flex items-center gap-0.5">
+          {onSave && (
+            <button
+              type="button"
+              onClick={() => {
+                onSave()
+                setSaved(true)
+              }}
+              disabled={saved}
+              aria-label={saved ? 'Saved to your watchlist' : `Save ${rating.movie.title} to your watchlist`}
+              className={`${action} ${saved ? 'text-brand' : 'text-ink-muted hover:bg-raised hover:text-ink'}`}
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill={saved ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                <path strokeLinejoin="round" d="M6 3h12v18l-6-4-6 4z" />
+              </svg>
+              {saved ? 'Saved' : 'Save'}
+            </button>
+          )}
+          <RecommendButton compact movieId={rating.movie.id} title={rating.movie.title} ensureMovieId={() => Promise.resolve(rating.movie.id)} />
+        </span>
       </div>
 
-      {comments.length > 0 && (
-        <ul className="mt-3 space-y-1.5">
+      {(comments.length > 0 || replying) && (
+        <div className="space-y-2 border-t border-line bg-raised/40 px-4 py-3">
           {comments.length > 2 && !showAll && (
-            <li>
-              <button type="button" onClick={() => setShowAll(true)} className="text-xs font-semibold text-ink-muted hover:text-ink">
-                Show {comments.length - 2} earlier {comments.length - 2 === 1 ? 'reply' : 'replies'}
-              </button>
-            </li>
+            <button type="button" onClick={() => setShowAll(true)} className="text-xs font-semibold text-ink-muted hover:text-ink">
+              Show {comments.length - 2} earlier {comments.length - 2 === 1 ? 'reply' : 'replies'}
+            </button>
           )}
-          {visibleComments.map((comment) => (
-            <li key={comment.id} className="flex items-start justify-between gap-3 text-sm">
-              <p className="min-w-0">
-                <span className="font-semibold">{comment.profile?.username || 'A friend'}</span> <span className="text-ink-muted">{comment.content}</span>
-              </p>
-              {(comment.user_id === myId || rating.user_id === myId) && (
-                <button type="button" onClick={() => onDeleteComment(comment)} className="shrink-0 text-xs font-medium text-ink-muted hover:text-danger">
-                  Delete
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {replying && (
-        <form
-          className="mt-3 flex gap-2"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void submit()
-          }}
-        >
-          <label htmlFor={`reply-${rating.id}`} className="sr-only">
-            Reply to {username} about {rating.movie.title}
-          </label>
-          <input
-            id={`reply-${rating.id}`}
-            autoFocus
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder={`Reply to ${username}`}
-            maxLength={500}
-            className="min-w-0 flex-1 rounded-full border border-line bg-raised px-4 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={posting}
-            className="rounded-full px-4 py-2 text-sm font-semibold text-brand transition-colors hover:bg-brand/10 disabled:cursor-wait disabled:opacity-60"
+          {comments.length > 0 && (
+            <ul className="space-y-2">
+              {visibleComments.map((comment) => {
+                const who = comment.profile?.username || 'A friend'
+                return (
+                  <li key={comment.id} className="group flex items-start gap-2.5 text-sm">
+                    <Avatar url={null} name={who} className="mt-0.5 h-6 w-6 shrink-0 text-[10px]" />
+                    <p className="min-w-0 flex-1 break-words">
+                      <Link to={`/profile/${who}`} className="font-semibold hover:underline">{who}</Link> <span className="text-ink/85">{comment.content}</span>
+                    </p>
+                    {(comment.user_id === myId || isMine) && (
+                      <button type="button" onClick={() => onDeleteComment(comment)} className="shrink-0 text-xs font-medium text-ink-muted opacity-100 hover:text-danger sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100">
+                        Delete
+                      </button>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          <form
+            className="flex gap-2"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void submit()
+            }}
           >
-            {posting ? 'Posting…' : 'Post'}
-          </button>
-        </form>
+            <label htmlFor={`reply-${rating.id}`} className="sr-only">
+              Reply to {username} about {rating.movie.title}
+            </label>
+            <input
+              id={`reply-${rating.id}`}
+              autoFocus={replying && comments.length === 0}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder={isMine ? 'Add to the conversation' : `Reply to ${username}`}
+              maxLength={500}
+              className="min-w-0 flex-1 rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={posting || !draft.trim()}
+              className="rounded-full px-4 py-2 text-sm font-semibold text-brand transition-colors hover:bg-brand/10 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {posting ? 'Posting…' : 'Post'}
+            </button>
+          </form>
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        </div>
       )}
-      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
     </li>
   )
 }
@@ -624,58 +697,6 @@ function NewEpisodes({ onOpen }: { onOpen: (item: ReturnType<typeof toSearchResu
             </button>
           </li>
         ))}
-      </ul>
-    </section>
-  )
-}
-
-interface FriendRec {
-  id: string
-  note: string | null
-  created_at: string
-  movie: PosterItem
-  sender: { username: string; display_name: string | null; avatar_url: string | null }
-}
-
-/** Titles friends sent you, until you rate them or dismiss them. */
-function RecommendedToYou({ onOpen }: { onOpen: (item: ReturnType<typeof toSearchResult>) => void }) {
-  const [items, setItems] = useState<FriendRec[]>([])
-  useEffect(() => {
-    api<{ items: FriendRec[] }>('recommended-to-me')
-      .then(({ items: rows }) => setItems(rows))
-      .catch(() => setItems([]))
-  }, [])
-  if (items.length === 0) return null
-  const dismiss = (id: string) => {
-    setItems((all) => all.filter((x) => x.id !== id))
-    api(`recommended-to-me/${id}`, { method: 'DELETE' }).catch(() => {})
-  }
-  return (
-    <section aria-labelledby="recommended-to-you">
-      <h2 id="recommended-to-you" className="font-display text-3xl font-extrabold">Recommended to you</h2>
-      <p className="mt-1 text-sm text-ink-muted">Sent by friends. Rate one and it leaves this row.</p>
-      <ul className="rail -mx-4 mt-4 flex gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6">
-        {items.map((item) => {
-          const from = item.sender.display_name || item.sender.username
-          return (
-            <li key={item.id} className="flex w-80 shrink-0 gap-3 rounded-2xl border border-line bg-surface p-3">
-              <button type="button" onClick={() => onOpen(toSearchResult(item.movie))} className="h-28 w-20 shrink-0 overflow-hidden rounded-lg bg-raised" aria-label={`Open ${item.movie.title}`}>
-                {item.movie.poster_path && <img src={`https://image.tmdb.org/t/p/w200${item.movie.poster_path}`} alt="" loading="lazy" className="h-full w-full object-cover" />}
-              </button>
-              <div className="flex min-w-0 flex-1 flex-col">
-                <button type="button" onClick={() => onOpen(toSearchResult(item.movie))} className="truncate text-left font-semibold hover:underline">{item.movie.title}</button>
-                <span className="mt-1 flex items-center gap-1.5 text-xs text-ink-muted">
-                  <Avatar url={item.sender.avatar_url} name={from} className="h-5 w-5 text-[10px]" />
-                  <span className="truncate">From {from}, {timeAgo(item.created_at).toLowerCase()}</span>
-                </span>
-                {item.note && <p className="mt-1.5 line-clamp-2 text-sm text-ink-muted">“{item.note}”</p>}
-                <button type="button" onClick={() => dismiss(item.id)} className="mt-auto self-start pt-1 text-xs font-semibold text-ink-muted hover:text-danger">
-                  Dismiss
-                </button>
-              </div>
-            </li>
-          )
-        })}
       </ul>
     </section>
   )

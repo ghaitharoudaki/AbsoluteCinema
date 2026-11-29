@@ -15,6 +15,7 @@ import Profile from './pages/Profile'
 import Import from './pages/Import'
 import NotFound from './pages/NotFound'
 import Privacy from './pages/Privacy'
+import Messages from './pages/Messages'
 import './App.css'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -46,6 +47,8 @@ function AppRoutes() {
         <Route path="/wrapped" element={<Wrapped />} />
         <Route path="/lists/:id" element={<ListPage />} />
         <Route path="/import" element={<Import />} />
+        <Route path="/messages" element={<Messages />} />
+        <Route path="/messages/:username" element={<Messages />} />
         <Route path="/profile/:username" element={<Profile />} />
         <Route path="*" element={<NotFound />} />
       </Route>

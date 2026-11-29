@@ -44,7 +44,7 @@ export default function Privacy() {
           <li className={li}><strong className="text-ink">From your Google account:</strong> your name and email address, used to create your account and recognise you when you sign in. We never see your password.</li>
           <li className={li}><strong className="text-ink">Your profile:</strong> username, display name, bio, profile photo (if you upload one, shrunk to 512 px) and whether your profile is public or private.</li>
           <li className={li}><strong className="text-ink">What you log:</strong> ratings, notes, watch dates, how far you got in a series, private logs, episodes ticked off, watchlist, custom lists, Top 5, tier list order and titles you hid from your picks.</li>
-          <li className={li}><strong className="text-ink">Social:</strong> who you follow, the likes and replies you leave on ratings, and titles you recommend to friends (with any note you add).</li>
+          <li className={li}><strong className="text-ink">Social:</strong> who you follow, the likes and replies you leave on ratings, and your messages with friends (text and the titles you send). Only you and the person you’re chatting with can read them.</li>
         </ul>
 
         <h2 className={h2}>Stored only in your browser</h2>

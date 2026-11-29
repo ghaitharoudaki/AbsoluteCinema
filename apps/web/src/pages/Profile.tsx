@@ -332,6 +332,11 @@ export default function Profile() {
                     {followLoading ? 'Saving…' : isFollowing ? 'Following' : `Follow ${name}`}
                   </button>
                 )}
+                {!isOwnProfile && user && (isFollowing || followsYou) && (
+                  <Link to={`/messages/${profile.username}`} className="rounded-full border border-line px-5 py-2 text-sm font-bold text-ink transition-colors hover:border-ink-muted">
+                    Message
+                  </Link>
+                )}
 
                 {isOwnProfile && (
                   <button

@@ -6,6 +6,7 @@ import { useMe } from '../lib/MeContext'
 import { useLogFlow } from '../lib/LogFlow'
 import Avatar from './Avatar'
 import NotificationBell from './NotificationBell'
+import MessagesButton from './MessagesButton'
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
   `relative rounded-full px-3.5 py-2 text-sm font-semibold transition-colors ${
@@ -206,6 +207,7 @@ export default function NavBar() {
           </button>
 
           <span className="mx-1 hidden h-6 w-px bg-line md:block" aria-hidden="true" />
+          <MessagesButton className={iconButton} />
           <NotificationBell className={iconButton} />
           <AccountMenu />
         </div>

@@ -1,33 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import Dialog, { CloseButton } from './Dialog'
 import Avatar from './Avatar'
-import type { Person } from './PersonRow'
 import { api, errorMessage } from '../lib/api'
-import { useMe } from '../lib/MeContext'
+import { announceMessagesChanged, useFriends } from '../lib/friends'
 import { useToast } from '../lib/Toast'
 
 /** "Recommend" on a title page: pick followers or people you follow, add a note, send. */
-export default function RecommendButton({ movieId, title, ensureMovieId }: { movieId: string | null; title: string; ensureMovieId: () => Promise<string> }) {
-  const { me } = useMe()
+export default function RecommendButton({ movieId, title, ensureMovieId, compact = false }: { movieId: string | null; title: string; ensureMovieId: () => Promise<string>; compact?: boolean }) {
+  const navigate = useNavigate()
   const toast = useToast()
   const [open, setOpen] = useState(false)
-  const [people, setPeople] = useState<Person[] | null>(null)
   const [chosen, setChosen] = useState<Set<string>>(new Set())
   const [query, setQuery] = useState('')
   const [note, setNote] = useState('')
   const [sending, setSending] = useState(false)
 
-  useEffect(() => {
-    if (!open || !me || people) return
-    const base = `profiles/${encodeURIComponent(me.username)}`
-    Promise.all([api<{ people: Person[] }>(`${base}/followers`), api<{ people: Person[] }>(`${base}/following`)])
-      .then(([followers, following]) => {
-        const all = new Map<string, Person>()
-        ;[...followers.people, ...following.people].forEach((p) => all.set(p.id, p))
-        setPeople([...all.values()].sort((a, b) => (a.display_name || a.username).localeCompare(b.display_name || b.username)))
-      })
-      .catch(() => setPeople([]))
-  }, [open, me, people])
+  const people = useFriends(open)
 
   const close = () => {
     setOpen(false)
@@ -50,7 +39,11 @@ export default function RecommendButton({ movieId, title, ensureMovieId }: { mov
     try {
       const id = movieId ?? (await ensureMovieId())
       const { sent } = await api<{ sent: number }>('recommend', { method: 'POST', body: { movie_id: id, to: [...chosen], note: note.trim() || null } })
-      toast(sent === 1 ? `Recommended ${title} to 1 person` : `Recommended ${title} to ${sent} people`)
+      const only = chosen.size === 1 ? people?.find((p) => chosen.has(p.id)) : undefined
+      announceMessagesChanged()
+      toast(sent === 1 ? `Sent ${title} to ${only ? only.display_name || only.username : '1 person'}` : `Sent ${title} to ${sent} people`, {
+        action: only ? { label: 'Open chat', onClick: () => navigate(`/messages/${only.username}`) } : undefined,
+      })
       close()
     } catch (error) {
       toast(errorMessage(error, 'That didn’t send. Try again.'), { tone: 'error' })
@@ -64,9 +57,23 @@ export default function RecommendButton({ movieId, title, ensureMovieId }: { mov
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-ink-muted">
-        Recommend
-      </button>
+      {compact ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={`Send ${title} to a friend`}
+          className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M21 3L10 14M21 3l-7 18-4-7-7-4z" />
+          </svg>
+          Send
+        </button>
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} className="rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-ink-muted">
+          Recommend
+        </button>
+      )}
       {open && (
         <Dialog onClose={close} title={`Recommend ${title}`}>
           <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
@@ -116,7 +123,7 @@ export default function RecommendButton({ movieId, title, ensureMovieId }: { mov
                     onChange={(e) => setNote(e.target.value)}
                     maxLength={300}
                     rows={2}
-                    placeholder="Why they’ll love it"
+                    placeholder="Why they’ll love it (goes in your chat)"
                     className="mt-1.5 w-full rounded-xl border border-line bg-raised px-3.5 py-2.5 text-sm font-normal text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
                   />
                 </label>
