@@ -55,7 +55,7 @@ export default function Privacy() {
 
         <h2 className={h2}>Who can see what</h2>
         <p className={p}>
-          People signed in to AbsoluteCinema can see public profiles and ratings. A private profile shows its ratings, lists and Top 5 only to people you follow,
+          Your ratings are shown only to people you follow. People signed in to AbsoluteCinema can see public profiles; a private profile shows its lists and Top 5 only to people you follow,
           and a log marked “Only me” is never shown to anyone else. Your email address is never shown to other members.
         </p>
 

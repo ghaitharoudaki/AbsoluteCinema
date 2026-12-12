@@ -60,7 +60,7 @@ export default function Login() {
           <h2 id="signin-title" className="font-display text-4xl font-extrabold uppercase">
             Sign in
           </h2>
-          <p className="mt-3 text-ink-muted">Use your Google account. Members can see the ratings you share with Everyone. Choose Only me on a log to keep it to yourself. <Link to="/privacy" className="font-semibold text-brand underline-offset-2 hover:underline">What we store</Link></p>
+          <p className="mt-3 text-ink-muted">Use your Google account. Only people you follow can see your ratings, and Only me keeps a log to yourself. <Link to="/privacy" className="font-semibold text-brand underline-offset-2 hover:underline">What we store</Link></p>
 
           {inviteOpen ? (
             <div className="mt-6">

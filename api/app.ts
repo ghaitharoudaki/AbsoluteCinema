@@ -79,9 +79,13 @@ const movieJson = `json_build_object(
 const canSeeProfile = (p: string, viewer: string) =>
   `(${p}.id = ${viewer} OR NOT ${p}.is_private OR EXISTS (SELECT 1 FROM follows vf WHERE vf.follower_id = ${p}.id AND vf.following_id = ${viewer}))`
 
-/** A rating `r` by profile `p` is visible: it's yours, or it's not a private log and the profile is visible. */
-const canSeeRating = (r: string, p: string, viewer: string) =>
-  `(${r}.user_id = ${viewer} OR (NOT ${r}.is_private AND ${canSeeProfile(p, viewer)}))`
+/**
+ * A rating `r` is visible: it's yours, or it's not a private log and its author follows the viewer.
+ * Logs are shared only with the people you follow, whether your profile is public or private.
+ * (`_p`, the author's profile alias, is kept so every caller reads the same.)
+ */
+const canSeeRating = (r: string, _p: string, viewer: string) =>
+  `(${r}.user_id = ${viewer} OR (NOT ${r}.is_private AND EXISTS (SELECT 1 FROM follows lf WHERE lf.follower_id = ${r}.user_id AND lf.following_id = ${viewer})))`
 
 /* ---------------------------------------------------------------- reads */
 
@@ -439,8 +443,9 @@ const profileByUsername: Handler = async ({ user, params }) => {
         `SELECT r.id, r.rating::float8 AS rating, r.description, to_char(r.watched_date, 'YYYY-MM-DD') AS watched_date,
            COALESCE(r.date_type, 'unknown') AS date_type, r.is_private, r.tier_override, r.tier_rank, r.series_status, ${movieJson} AS movie
          FROM ratings r JOIN movies m ON m.id = r.movie_id
-         WHERE r.user_id = $1 AND ($2 OR NOT r.is_private) ORDER BY r.created_at DESC`,
-        [id, own],
+         WHERE r.user_id = $1 AND ($2 OR (NOT r.is_private AND $3)) ORDER BY r.created_at DESC`,
+        // Someone else's logs show only if they follow you (see canSeeRating).
+        [id, own, Boolean(followsYou)],
       ),
       sql.query(
         `SELECT ${movieJson} AS movie FROM watchlist w JOIN movies m ON m.id = w.movie_id
@@ -493,8 +498,9 @@ const profileByUsername: Handler = async ({ user, params }) => {
     isFollowing: followCheck.length > 0,
     followsYou,
     toFollowBack: own ? followBack[0].n : 0,
+    // Taste match compares your scores with their logs, so it follows the same rule.
     tasteMatch:
-      !own && match[0].n >= 3 ? { percent: Math.max(0, Math.min(100, Math.round(100 - match[0].diff * 10))), common: match[0].n } : null,
+      !own && followsYou && match[0].n >= 3 ? { percent: Math.max(0, Math.min(100, Math.round(100 - match[0].diff * 10))), common: match[0].n } : null,
     locked: false,
   }
 }

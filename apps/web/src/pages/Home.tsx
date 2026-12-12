@@ -331,7 +331,7 @@ export default function Home() {
             </div>
             <div role="radiogroup" aria-label="Show ratings from" className="inline-flex gap-1 rounded-full bg-raised p-1">
               {([
-                ['all', 'Everyone'],
+                ['all', 'All'],
                 ['following', 'Following'],
               ] as const).map(([value, label]) => (
                 <button
@@ -382,8 +382,8 @@ export default function Home() {
                   })
                 : (
                     <li className="rounded-2xl border border-dashed border-line px-6 py-10 text-center">
-                      <p className="font-display text-2xl font-extrabold">{scope === 'following' ? 'Nothing from people you follow' : 'The screen is dark'}</p>
-                      <p className="mt-1 text-sm text-ink-muted">{scope === 'following' ? 'Follow friends on the People page and their ratings land here.' : 'No one has rated anything yet. Be the first.'}</p>
+                      <p className="font-display text-2xl font-extrabold">{scope === 'following' ? 'Nothing from people you follow' : 'Nothing shared with you yet'}</p>
+                      <p className="mt-1 text-sm text-ink-muted">{scope === 'following' ? 'Follow friends on the People page and their ratings land here.' : 'Ratings show here from people who follow you. Log yours and the people you follow see it.'}</p>
                       {scope === 'following' ? (
                         <Link to="/people" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-bold text-on-brand hover:bg-brand-hover">
                           Find people to follow
@@ -414,7 +414,7 @@ export default function Home() {
         <aside className="min-w-0 space-y-10 lg:sticky lg:top-24 lg:self-start">
           <section aria-labelledby="favorite-title">
             <h2 id="favorite-title" className="font-display text-3xl font-extrabold">Group favorite</h2>
-            <p className="mt-1 text-sm text-ink-muted">The best-rated title across everyone’s logs.</p>
+            <p className="mt-1 text-sm text-ink-muted">The best-rated title among the logs shared with you.</p>
             {featured ? (
               <button
                 type="button"
