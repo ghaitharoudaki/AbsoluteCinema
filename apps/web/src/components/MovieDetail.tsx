@@ -366,11 +366,10 @@ export default function MovieDetail({ movie, onRate, onClose }: MovieDetailProps
 
       {/* Pinned on phones so Rate it never sits under the cast and trailer */}
       <div className="sticky bottom-0 z-10 border-t border-line bg-surface/95 px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 backdrop-blur sm:pb-4">
-        {watchlistMessage && (
-          <p role="status" className="mb-3 text-sm text-ink-muted">
-            {watchlistMessage}
-          </p>
-        )}
+        {/* Always in the DOM so screen readers announce new messages */}
+        <p role="status" className={watchlistMessage ? 'mb-3 text-sm text-ink-muted' : 'sr-only'}>
+          {watchlistMessage}
+        </p>
         {moreOpen && user && status && (
           <div id={moreId} className="mb-3 flex flex-wrap items-center gap-2">
             <AddToList movieId={status.movieId} title={movie.title} ensureMovieId={() => ensureMovieInDb(movie, details)} />

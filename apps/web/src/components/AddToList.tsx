@@ -79,7 +79,7 @@ export default function AddToList({ movieId, title, ensureMovieId }: { movieId: 
         Add to list
       </button>
       {open && (
-        <div className="toast-in absolute bottom-full right-0 z-30 mb-2 w-72 overflow-hidden rounded-2xl border border-line bg-surface shadow-dialog">
+        <div className="toast-in absolute bottom-full left-0 z-30 mb-2 w-72 max-w-[calc(100vw-3rem)] overflow-hidden rounded-2xl border border-line bg-surface shadow-dialog">
           <p className="border-b border-line px-4 py-2.5 text-sm font-semibold">Your lists</p>
           <ul className="max-h-56 overflow-y-auto">
             {lists === null ? (
