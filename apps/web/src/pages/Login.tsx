@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../lib/AuthContext'
 import { signInWithGoogle } from '../lib/api'
@@ -15,11 +15,22 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null)
 
   // Auth.js sends people back here with ?error=... when Google sign-in fails.
+  // error=invite means a new Google account tried to join without a valid invite code.
   const authError = new URLSearchParams(window.location.search).get('error')
+  const inviteRejected = authError === 'invite'
+  const [inviteOpen, setInviteOpen] = useState(inviteRejected)
+  const [inviteCode, setInviteCode] = useState('')
+  const inviteId = useId()
 
   const handleGoogleLogin = async () => {
     setPending(true)
     setError(null)
+    // The server reads this on Google's callback, only when a new account is created,
+    // then clears it. Existing members never need it.
+    const code = inviteOpen ? inviteCode.trim() : ''
+    document.cookie = code
+      ? `ac_invite=${encodeURIComponent(code)}; Path=/api/auth; Max-Age=600; SameSite=Lax; Secure`
+      : 'ac_invite=; Path=/api/auth; Max-Age=0; SameSite=Lax; Secure'
     try {
       await signInWithGoogle('/')
     } catch {
@@ -49,13 +60,36 @@ export default function Login() {
           <h2 id="signin-title" className="font-display text-4xl font-extrabold uppercase">
             Sign in
           </h2>
-          <p className="mt-3 text-ink-muted">Use your Google account. Anyone signed in can see the ratings you share with Everyone. Choose Only me on a log to keep it to yourself. <Link to="/privacy" className="font-semibold text-brand underline-offset-2 hover:underline">What we store</Link></p>
+          <p className="mt-3 text-ink-muted">Use your Google account. Members can see the ratings you share with Everyone. Choose Only me on a log to keep it to yourself. <Link to="/privacy" className="font-semibold text-brand underline-offset-2 hover:underline">What we store</Link></p>
+
+          {inviteOpen ? (
+            <div className="mt-6">
+              <label htmlFor={inviteId} className="block text-sm font-semibold">
+                Invite code
+              </label>
+              <input
+                id={inviteId}
+                value={inviteCode}
+                onChange={(event) => setInviteCode(event.target.value)}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                autoFocus={inviteRejected}
+                aria-describedby={`${inviteId}-hint`}
+                className="mt-1.5 h-12 w-full rounded-xl border border-line-strong bg-raised px-4 text-base text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+                placeholder="From a friend in the group"
+              />
+              <p id={`${inviteId}-hint`} className="mt-1.5 text-xs text-ink-muted">
+                Only needed the first time. Already a member? Leave it empty.
+              </p>
+            </div>
+          ) : null}
 
           <button
             type="button"
             onClick={() => void handleGoogleLogin()}
             disabled={pending}
-            className="mt-8 flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-brand px-6 py-3 font-bold text-on-brand transition-colors hover:bg-brand-hover disabled:cursor-wait disabled:opacity-70"
+            className={`${inviteOpen ? 'mt-4' : 'mt-6'} flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-brand px-6 py-3 font-bold text-on-brand transition-colors hover:bg-brand-hover disabled:cursor-wait disabled:opacity-70`}
           >
             <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
               <path fill="currentColor" d="M21.35 11.1H12v2.98h5.35c-.23 1.4-1.66 4.1-5.35 4.1-3.22 0-5.85-2.67-5.85-5.96S8.78 6.26 12 6.26c1.83 0 3.06.78 3.76 1.45l2.57-2.47C16.68 3.7 14.55 2.75 12 2.75 6.9 2.75 2.75 6.9 2.75 12S6.9 21.25 12 21.25c5.34 0 8.88-3.75 8.88-9.04 0-.6-.07-1.07-.15-1.53z" />
@@ -63,8 +97,23 @@ export default function Login() {
             {pending ? 'Opening Google…' : 'Continue with Google'}
           </button>
 
+          {!inviteOpen && (
+            <button
+              type="button"
+              onClick={() => setInviteOpen(true)}
+              className="mt-3 min-h-11 w-full text-sm font-semibold text-brand underline-offset-4 hover:underline"
+            >
+              New here? Enter your invite code
+            </button>
+          )}
+
           <p role="alert" className="mt-4 min-h-[1.25rem] text-sm text-danger">
-            {error ?? (authError ? 'Google sign-in was cancelled or failed. Try again.' : null)}
+            {error ??
+              (inviteRejected
+                ? 'That Google account isn’t a member yet. Enter the invite code a friend gave you, then continue with Google.'
+                : authError
+                  ? 'Google sign-in was cancelled or failed. Try again.'
+                  : null)}
           </p>
         </section>
 
