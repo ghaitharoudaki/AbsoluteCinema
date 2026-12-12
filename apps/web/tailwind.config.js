@@ -15,8 +15,14 @@ export default {
         surface: token('surface'), // cards, dialogs
         raised: token('raised'), // inputs, nested panels
         line: token('line'), // hairlines and borders
+        'line-strong': token('line-strong'), // strokes that must be seen: empty stars, field borders (3:1)
         ink: { DEFAULT: token('ink'), muted: token('ink-muted') },
-        brand: { DEFAULT: token('brand'), hover: token('brand-hover') }, // velvet-seat red
+        brand: {
+          DEFAULT: token('brand'),
+          hover: token('brand-hover'),
+          'on-ink': token('brand-on-ink'), // brand text on bg-ink (toasts)
+          'on-raised': token('brand-text-raised'), // brand text on bg-raised
+        }, // velvet-seat red
         'on-brand': token('on-brand'), // text placed on brand fills
         danger: token('danger'),
         success: token('success'),
@@ -25,8 +31,6 @@ export default {
         display: ['"Big Shoulders Display"', 'Impact', 'sans-serif'],
         body: ['Figtree', 'system-ui', 'sans-serif'],
         sans: ['Figtree', 'system-ui', 'sans-serif'],
-        // Kept as an alias so older markup still renders; scores use tabular figures.
-        mono: ['Figtree', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
         xl: '12px',

@@ -24,7 +24,7 @@ export function GitHubIcon({ className = 'h-5 w-5' }: { className?: string }) {
 }
 
 const iconButton =
-  'flex h-10 w-10 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-raised hover:text-ink md:h-9 md:w-9'
+  'flex size-11 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-raised hover:text-ink'
 
 const Icon = ({ d }: { d: string }) => (
   <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
@@ -33,7 +33,7 @@ const Icon = ({ d }: { d: string }) => (
 )
 
 /**
- * One account menu for every screen size. Desktop opens it from your avatar, phones from "⋯".
+ * One account menu for every screen size, opened from your avatar. On phones it is also the way to your profile.
  * Keeps the header to the essentials: pages, search, log, notifications, you.
  */
 function AccountMenu() {
@@ -78,7 +78,7 @@ function AccountMenu() {
     items[(index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus()
   }
 
-  const item = 'flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm font-medium text-ink hover:bg-raised focus-visible:bg-raised focus-visible:outline-none'
+  const item = 'flex min-h-11 w-full items-center gap-3 px-4 py-2.5 text-left text-sm font-medium text-ink hover:bg-raised focus-visible:bg-raised focus-visible:outline-none'
   const close = () => setOpen(false)
   const MenuLink = ({ to, children }: { to: string; children: ReactNode }) => (
     <Link role="menuitem" to={to} onClick={close} className={item}>{children}</Link>
@@ -94,16 +94,11 @@ function AccountMenu() {
         aria-expanded={open}
         aria-controls={menuId}
         onClick={() => setOpen((value) => !value)}
-        className={`${iconButton} md:h-10 md:w-10 md:rounded-full md:p-0.5 md:ring-2 ${open ? 'md:ring-brand' : 'md:ring-line md:hover:ring-brand/60'}`}
+        className={`${iconButton} p-1`}
       >
-        <span className="hidden md:block">
-          <Avatar url={me?.avatar_url} name={name} />
+        <span className={`block rounded-full p-0.5 ring-2 transition-colors ${open ? 'ring-brand' : 'ring-line hover:ring-brand/60'}`}>
+          <Avatar url={me?.avatar_url} name={name} className="h-8 w-8 text-xs" />
         </span>
-        <svg viewBox="0 0 24 24" className="h-5 w-5 md:hidden" fill="currentColor" aria-hidden="true">
-          <circle cx="5" cy="12" r="2" />
-          <circle cx="12" cy="12" r="2" />
-          <circle cx="19" cy="12" r="2" />
-        </svg>
       </button>
       {open && (
         <div id={menuId} role="menu" aria-label="Account" onKeyDown={onMenuKey} className="toast-in absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-2xl border border-line bg-surface py-1 shadow-dialog">

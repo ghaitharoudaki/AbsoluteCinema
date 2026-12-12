@@ -34,7 +34,7 @@ export default function BrowseFilters({ onOpen }: { onOpen: (item: SearchResult)
     }
   }, [type, genre, decade, length, active])
 
-  const select = 'rounded-full border border-line bg-surface px-3.5 py-2 text-sm font-medium text-ink focus:border-brand focus:outline-none'
+  const select = 'rounded-full border border-line-strong bg-surface px-3.5 py-2 text-sm font-medium text-ink focus:border-brand focus:outline-none'
 
   return (
     <section aria-labelledby="browse-title" className="rounded-2xl border border-line bg-surface/50 p-4 sm:p-5">
@@ -43,7 +43,7 @@ export default function BrowseFilters({ onOpen }: { onOpen: (item: SearchResult)
         <div role="radiogroup" aria-label="Type" className="inline-flex gap-1 rounded-full bg-raised p-1">
           {(['movie', 'tv'] as const).map((value) => (
             <button key={value} type="button" role="radio" aria-checked={type === value} onClick={() => setType(value)}
-              className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${type === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}>
+              className={`min-h-11 rounded-full px-3.5 text-sm font-semibold transition-colors ${type === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}>
               {value === 'movie' ? 'Films' : 'Series'}
             </button>
           ))}
@@ -70,7 +70,7 @@ export default function BrowseFilters({ onOpen }: { onOpen: (item: SearchResult)
           </>
         )}
         {active && (
-          <button type="button" onClick={() => { setGenre(''); setDecade(''); setLength('') }} className="rounded-full px-3 py-2 text-sm font-semibold text-ink-muted hover:text-ink">
+          <button type="button" onClick={() => { setGenre(''); setDecade(''); setLength('') }} className="min-h-11 rounded-full px-3 py-2 text-sm font-semibold text-ink-muted hover:text-ink">
             Clear
           </button>
         )}

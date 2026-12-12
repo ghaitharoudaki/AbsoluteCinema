@@ -145,7 +145,7 @@ export default function QuickRate() {
           id="qr-decade"
           value={decade}
           onChange={(event) => setDecade(event.target.value)}
-          className="rounded-full border border-line bg-surface px-3.5 py-2 text-sm font-medium text-ink focus:border-brand focus:outline-none"
+          className="min-h-11 rounded-full border border-line-strong bg-surface px-3.5 py-2 text-sm font-medium text-ink focus:border-brand focus:outline-none"
         >
           {DECADES.map((d) => (
             <option key={d} value={d}>{d ? `${d}s` : 'Any decade'}</option>
@@ -193,7 +193,7 @@ export default function QuickRate() {
         <div className="mt-6 rounded-2xl border border-dashed border-line px-6 py-10 text-center">
           <p className="font-display text-2xl font-extrabold">You’re all caught up</p>
           <p className="mt-1 text-sm text-ink-muted">Try another decade or switch to {kind === 'movie' ? 'series' : 'films'}.</p>
-          <Link to="/library" className="mt-4 inline-block rounded-full bg-brand px-5 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover">
+          <Link to="/library" className="inline-flex min-h-11 items-center mt-4 rounded-full bg-brand px-5 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover">
             See your library
           </Link>
         </div>

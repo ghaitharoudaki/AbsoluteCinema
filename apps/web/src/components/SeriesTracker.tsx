@@ -172,7 +172,7 @@ export default function SeriesTracker({ series, seasons, movieId: initialMovieId
           id="tracker-season"
           value={season ?? ''}
           onChange={(event) => setSeason(Number(event.target.value))}
-          className="rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-semibold text-ink focus:border-brand focus:outline-none"
+          className="min-h-11 rounded-full border border-line-strong bg-surface px-3.5 text-sm font-semibold text-ink focus:border-brand focus:outline-none"
         >
           {sortedSeasons.map((s) => {
             const done = Array.from({ length: s.episode_count }, (_, i) => watched.has(episodeKey(s.season_number, i + 1))).filter(Boolean).length
@@ -187,7 +187,7 @@ export default function SeriesTracker({ series, seasons, movieId: initialMovieId
           type="button"
           disabled={saving || seasonRefs.length === 0}
           onClick={() => void update(seasonRefs, !seasonDone)}
-          className="rounded-full border border-line px-3.5 py-1.5 text-sm font-semibold text-ink transition-colors hover:border-ink-muted disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-h-11 rounded-full border border-line px-3.5 text-sm font-semibold text-ink transition-colors hover:border-ink-muted disabled:cursor-not-allowed disabled:opacity-50"
         >
           {seasonDone ? 'Mark season unwatched' : 'Mark season watched'}
         </button>
@@ -196,7 +196,7 @@ export default function SeriesTracker({ series, seasons, movieId: initialMovieId
             type="button"
             disabled={saving}
             onClick={() => void update([progress.nextUp!], true)}
-            className="ml-auto rounded-full bg-brand px-3.5 py-1.5 text-sm font-bold text-on-brand transition-colors hover:bg-brand-hover disabled:opacity-60"
+            className="min-h-11 ml-auto rounded-full bg-brand px-3.5 text-sm font-bold text-on-brand transition-colors hover:bg-brand-hover disabled:opacity-60"
           >
             Watched {formatEpisode(progress.nextUp)}
           </button>
@@ -249,7 +249,7 @@ export default function SeriesTracker({ series, seasons, movieId: initialMovieId
           >
             Mark them watched
           </button>
-          <button type="button" onClick={() => setCatchUp(null)} className="rounded-full px-3 py-1.5 text-sm font-semibold text-ink-muted hover:text-ink">
+          <button type="button" onClick={() => setCatchUp(null)} className="min-h-11 rounded-full px-3.5 text-sm font-semibold text-ink-muted hover:text-ink">
             No thanks
           </button>
         </div>
@@ -274,7 +274,7 @@ export default function SeriesTracker({ series, seasons, movieId: initialMovieId
               if (hideFiller && kind === 'Filler') return null
               return (
                 <li key={key}>
-                  <label className={`flex items-center gap-3 py-2 text-sm ${hasAired ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`}>
+                  <label className={`min-h-11 flex items-center gap-3 py-2 text-sm ${hasAired ? 'cursor-pointer' : 'cursor-not-allowed opacity-50'}`}>
                     <input
                       type="checkbox"
                       checked={isWatched}

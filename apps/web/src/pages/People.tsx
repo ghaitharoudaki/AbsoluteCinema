@@ -57,7 +57,7 @@ export default function People() {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search by name or @username"
-          className="w-full rounded-full border border-line bg-raised py-3 pl-12 pr-5 text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+          className="w-full rounded-full border border-line-strong bg-raised py-3 pl-12 pr-5 text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
         />
       </div>
 

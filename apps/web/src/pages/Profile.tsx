@@ -218,7 +218,7 @@ export default function Profile() {
         <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center gap-3 px-6 text-center">
           <h1 className="font-display text-4xl font-extrabold">Profile not found</h1>
           <p className="text-ink-muted">There's no one called @{username}. Check the spelling, or find them through a rating on the home page.</p>
-          <Link to="/" className="mt-3 rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-on-brand hover:bg-brand-hover">
+          <Link to="/" className="inline-flex min-h-11 items-center mt-3 rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-on-brand hover:bg-brand-hover">
             Go to home
           </Link>
         </div>
@@ -238,7 +238,7 @@ export default function Profile() {
   })
   const sectionTitle = 'font-display text-3xl font-extrabold'
   const inputClass =
-    'mt-1.5 w-full rounded-xl border border-line bg-raised px-3.5 py-2.5 text-sm font-normal text-ink focus:border-brand focus:outline-none'
+    'mt-1.5 w-full rounded-xl border border-line-strong bg-raised px-3.5 py-2.5 text-sm font-normal text-ink focus:border-brand focus:outline-none'
 
   return (
     <div>
@@ -301,7 +301,7 @@ export default function Profile() {
                   type="button"
                   onClick={() => !locked && setFollowList('followers')}
                   disabled={locked}
-                  className="relative -mx-2 rounded-full px-2 py-1.5 transition-colors enabled:hover:bg-raised disabled:cursor-default"
+                  className="min-h-11 relative -mx-2 rounded-full px-2.5 transition-colors enabled:hover:bg-raised disabled:cursor-default"
                 >
                   <span className="font-bold tabular">{followers}</span> <span className="text-ink-muted">{followers === 1 ? 'follower' : 'followers'}</span>
                   {toFollowBack > 0 && (
@@ -314,7 +314,7 @@ export default function Profile() {
                   type="button"
                   onClick={() => !locked && setFollowList('following')}
                   disabled={locked}
-                  className="-mx-2 rounded-full px-2 py-1.5 transition-colors enabled:hover:bg-raised disabled:cursor-default"
+                  className="min-h-11 -mx-2 rounded-full px-2.5 transition-colors enabled:hover:bg-raised disabled:cursor-default"
                 >
                   <span className="font-bold tabular">{following}</span> <span className="text-ink-muted">following</span>
                 </button>
@@ -325,7 +325,7 @@ export default function Profile() {
                     onClick={() => void toggleFollow()}
                     disabled={followLoading}
                     aria-pressed={isFollowing}
-                    className={`rounded-full px-5 py-2 text-sm font-bold transition-colors disabled:opacity-60 ${
+                    className={`min-h-11 rounded-full px-5 py-2 text-sm font-bold transition-colors disabled:opacity-60 ${
                       isFollowing ? 'border border-line text-ink hover:border-danger hover:text-danger' : 'bg-brand text-on-brand hover:bg-brand-hover'
                     }`}
                   >
@@ -333,7 +333,7 @@ export default function Profile() {
                   </button>
                 )}
                 {!isOwnProfile && user && (isFollowing || followsYou) && (
-                  <Link to={`/messages/${profile.username}`} className="rounded-full border border-line px-5 py-2 text-sm font-bold text-ink transition-colors hover:border-ink-muted">
+                  <Link to={`/messages/${profile.username}`} className="inline-flex min-h-11 items-center rounded-full border border-line px-5 py-2 text-sm font-bold text-ink transition-colors hover:border-ink-muted">
                     Message
                   </Link>
                 )}
@@ -342,13 +342,13 @@ export default function Profile() {
                   <button
                     type="button"
                     onClick={() => setEditingProfile(true)}
-                    className="rounded-full border border-line px-4 py-2 text-sm font-semibold transition-colors hover:border-ink-muted"
+                    className="min-h-11 rounded-full border border-line px-4 py-2 text-sm font-semibold transition-colors hover:border-ink-muted"
                   >
                     Edit profile
                   </button>
                 )}
                 {isOwnProfile && (
-                  <Link to="/wrapped" className="rounded-full bg-brand/10 px-4 py-2 text-sm font-semibold text-brand transition-colors hover:bg-brand/20">
+                  <Link to="/wrapped" className="inline-flex min-h-11 items-center rounded-full bg-brand/10 px-4 py-2 text-sm font-semibold text-brand transition-colors hover:bg-brand/20">
                     Your {new Date().getFullYear()} wrapped
                   </Link>
                 )}
@@ -549,7 +549,7 @@ export default function Profile() {
                       type="button"
                       aria-pressed={profileForm.is_private === value}
                       onClick={() => setProfileForm((form) => ({ ...form, is_private: value }))}
-                      className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                      className={`min-h-11 flex items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors ${
                         profileForm.is_private === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'
                       }`}
                     >
@@ -577,7 +577,7 @@ export default function Profile() {
                 <legend className="px-1 text-sm font-semibold">Your data</legend>
                 <p className="text-xs text-ink-muted">Download everything you’ve logged as a file, or delete your account and all of it for good.</p>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <a href="/api/app/account/export" download className="rounded-full border border-line px-4 py-2 text-sm font-semibold hover:border-ink-muted">
+                  <a href="/api/app/account/export" download className="inline-flex min-h-11 items-center rounded-full border border-line px-4 py-2 text-sm font-semibold hover:border-ink-muted">
                     Download my data
                   </a>
                 </div>
@@ -607,14 +607,14 @@ export default function Profile() {
               <button
                 type="button"
                 onClick={() => setEditingProfile(false)}
-                className="rounded-full px-4 py-2 text-sm font-semibold text-ink-muted hover:bg-raised hover:text-ink"
+                className="min-h-11 rounded-full px-4 py-2 text-sm font-semibold text-ink-muted hover:bg-raised hover:text-ink"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={profileSaving}
-                className="rounded-full bg-brand px-6 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60"
+                className="min-h-11 rounded-full bg-brand px-6 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60"
               >
                 {profileSaving ? 'Saving…' : 'Save profile'}
               </button>

@@ -55,7 +55,7 @@ export default function Wrapped() {
           <select
             value={year}
             onChange={(event) => setParams({ year: event.target.value })}
-            className="rounded-full border border-line bg-surface px-3.5 py-2 text-sm text-ink focus:border-brand focus:outline-none"
+            className="min-h-11 rounded-full border border-line-strong bg-surface px-3.5 py-2 text-sm text-ink focus:border-brand focus:outline-none"
           >
             {Array.from({ length: 6 }, (_, i) => thisYear - i).map((y) => <option key={y} value={y}>{y}</option>)}
           </select>

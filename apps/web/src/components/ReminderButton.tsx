@@ -44,7 +44,7 @@ export default function ReminderButton({ movieId, title, releaseDate, ensureMovi
       disabled={busy}
       aria-pressed={on}
       title={`Out ${when}`}
-      className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-60 ${
+      className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors disabled:opacity-60 ${
         on ? 'border-brand/40 bg-brand/10 text-brand' : 'border-line text-ink hover:border-ink-muted'
       }`}
     >

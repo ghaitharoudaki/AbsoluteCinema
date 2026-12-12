@@ -77,7 +77,7 @@ export default function MovieNight() {
                     type="button"
                     aria-pressed={on}
                     onClick={() => toggle(friend.id)}
-                    className={`flex items-center gap-2 rounded-full border py-1 pl-1 pr-3.5 text-sm font-semibold transition-colors ${on ? 'border-brand bg-brand/15 text-ink' : 'border-line text-ink-muted hover:text-ink'}`}
+                    className={`min-h-11 flex items-center gap-2 rounded-full border pl-1 pr-3.5 text-sm font-semibold transition-colors ${on ? 'border-brand bg-brand/15 text-ink' : 'border-line text-ink-muted hover:text-ink'}`}
                   >
                     <Avatar url={friend.avatar_url} name={friend.display_name || friend.username} className="h-7 w-7 text-xs" />
                     {friend.display_name || friend.username}
@@ -101,7 +101,7 @@ export default function MovieNight() {
             type="button"
             disabled={titles.length === 0}
             onClick={() => setPick(pickRandom(everyone.length > 0 ? everyone : titles.slice(0, 10)))}
-            className="rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-on-brand hover:bg-brand-hover disabled:opacity-50"
+            className="min-h-11 rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-on-brand hover:bg-brand-hover disabled:opacity-50"
           >
             {pick ? 'Pick another' : 'Pick for us'}
           </button>

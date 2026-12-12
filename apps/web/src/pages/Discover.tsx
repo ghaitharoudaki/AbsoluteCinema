@@ -41,7 +41,7 @@ export default function Discover() {
   const see = params.get('see') as Section | null
   const focus = see && see in sections ? see : null
 
-  const { openTitle, version } = useLogFlow()
+  const { openTitle, openSearch, version } = useLogFlow()
   const toast = useToast()
 
   const [theaters, setTheaters] = useState<PosterItem[]>([])
@@ -221,11 +221,23 @@ export default function Discover() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-14 px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-7xl space-y-10 px-4 py-6 sm:px-6 md:space-y-14 md:py-10">
       <header className="hero-in">
         <h1 className="font-display text-[clamp(3rem,8vw,5.5rem)] font-black uppercase leading-[0.85]">Discover</h1>
         <p className="mt-3 max-w-lg text-ink-muted">What’s out now, what fits your taste, what’s trending and what won the big awards.</p>
       </header>
+      {/* Search right on the page, not only behind the header icon */}
+      <button
+        type="button"
+        onClick={openSearch}
+        className="flex h-12 w-full items-center gap-3 rounded-full border border-line-strong bg-surface px-5 text-left text-base text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
+      >
+        <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
+        </svg>
+        Search films and series
+      </button>
       <BrowseFilters onOpen={openTitle} />
       {ORDER.map((key) => (
         <PosterRail key={key} {...rails[key]} />

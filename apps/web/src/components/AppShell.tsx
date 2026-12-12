@@ -1,8 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import NavBar from './NavBar'
-import Avatar from './Avatar'
-import { MeProvider, useMe } from '../lib/MeContext'
+import { MeProvider } from '../lib/MeContext'
 import { ToastProvider } from '../lib/Toast'
 import { LogFlowProvider, useLogFlow } from '../lib/LogFlow'
 
@@ -53,7 +52,7 @@ function Tab({ to, label, end, children }: { to: string; label: string; end?: bo
       to={to}
       end={end}
       className={({ isActive }) =>
-        `flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-semibold transition-colors ${isActive ? 'text-brand' : 'text-ink-muted'}`
+        `flex min-h-14 flex-1 flex-col items-center justify-center gap-1 py-1.5 text-xs font-semibold transition-colors ${isActive ? 'text-brand' : 'text-ink-muted'}`
       }
     >
       {children}
@@ -66,7 +65,6 @@ const tabIcon = 'h-6 w-6'
 
 /** Phones: the four destinations plus a ticket-shaped Log button in the middle. */
 function TabBar() {
-  const { me } = useMe()
   const { openSearch } = useLogFlow()
 
   return (
@@ -100,8 +98,13 @@ function TabBar() {
             <path strokeLinejoin="round" d="M16.5 5.2l3.4-.9 3.2 15.5-3.4.9z" transform="translate(-2 0)" />
           </svg>
         </Tab>
-        <Tab to={me ? `/profile/${me.username}` : '/'} label="Profile">
-          <Avatar url={me?.avatar_url} name={me?.display_name || me?.username || '?'} className="h-6 w-6 text-[11px]" />
+        {/* Profile lives behind your avatar in the header, so phones get a way to reach People */}
+        <Tab to="/people" label="Friends">
+          <svg viewBox="0 0 24 24" className={tabIcon} fill="none" stroke="currentColor" strokeWidth={1.9} aria-hidden="true">
+            <circle cx="9" cy="8" r="3.5" />
+            <path strokeLinecap="round" d="M2.5 20a6.5 6.5 0 0113 0" />
+            <path strokeLinecap="round" d="M16 4.8a3.5 3.5 0 010 6.4M18 14.2a6.5 6.5 0 013.5 5.8" />
+          </svg>
         </Tab>
       </div>
     </nav>

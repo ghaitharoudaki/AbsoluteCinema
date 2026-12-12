@@ -33,7 +33,7 @@ export default function RatingHistogram({ scores, name }: { scores: number[]; na
           type="button"
           onClick={() => setAsTable((v) => !v)}
           aria-pressed={asTable}
-          className="shrink-0 rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
+          className="min-h-11 shrink-0 rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
         >
           {asTable ? 'Show chart' : 'Show as table'}
         </button>

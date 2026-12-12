@@ -110,7 +110,7 @@ export default function Library() {
   const films = ratings.filter((r) => r.movie.media_type !== 'tv').length
   const average = ratings.length ? ratings.reduce((sum, r) => sum + Number(r.rating), 0) / ratings.length : null
   const logButton = (
-    <button type="button" onClick={openSearch} className="rounded-full bg-brand px-5 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover">
+    <button type="button" onClick={openSearch} className="min-h-11 rounded-full bg-brand px-5 text-sm font-bold text-on-brand hover:bg-brand-hover">
       Log a film
     </button>
   )
@@ -128,10 +128,11 @@ export default function Library() {
                 : `${films} ${films === 1 ? 'film' : 'films'} and ${ratings.length - films} series logged${average ? `, averaging ${average.toFixed(1)}` : ''}.`}
           </p>
         </div>
-        <Link to="/import" className="self-start rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink sm:self-auto">
+        <Link to="/import" className="inline-flex min-h-11 items-center self-start rounded-full border border-line px-4 text-sm font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink sm:self-auto">
           Import from Letterboxd or Simkl
         </Link>
-        <Link to="/quick-rate" className="self-start rounded-full bg-brand px-4 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover sm:self-auto">
+        {/* Outline, like Import: Log a film is the one filled button on this page */}
+        <Link to="/quick-rate" className="inline-flex min-h-11 items-center self-start rounded-full border border-line px-4 text-sm font-semibold text-ink transition-colors hover:border-ink-muted sm:self-auto">
           Quick rate what you’ve seen
         </Link>
       </header>
@@ -169,7 +170,7 @@ export default function Library() {
         {error ? (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
             {error}
-            <button type="button" onClick={() => void load()} className="rounded-full border border-danger/40 px-3 py-1 font-semibold hover:bg-danger/10">
+            <button type="button" onClick={() => void load()} className="min-h-11 rounded-full border border-danger/40 px-3 font-semibold hover:bg-danger/10">
               Try again
             </button>
           </div>
@@ -325,7 +326,7 @@ function Watchlist({
         title="Nothing saved for later"
         body="Open any title and choose Add to watchlist. Then come back here when you can’t decide what to watch."
         action={
-          <Link to="/discover" className="rounded-full bg-brand px-5 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover">
+          <Link to="/discover" className="inline-flex min-h-11 items-center rounded-full bg-brand px-5 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover">
             Browse Discover
           </Link>
         }
@@ -370,7 +371,7 @@ function Watchlist({
                 type="button"
                 onClick={spin}
                 disabled={spinning || pool.length === 0}
-                className="rounded-full bg-brand px-5 py-2 text-sm font-bold text-on-brand transition-colors hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60"
+                className="min-h-11 rounded-full bg-brand px-5 py-2 text-sm font-bold text-on-brand transition-colors hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60"
               >
                 {spinning ? 'Rolling…' : spotlight ? 'Pick another' : `Pick a ${pickKind === 'tv' ? 'series' : 'film'}`}
               </button>
@@ -448,8 +449,8 @@ function ListsPanel() {
       <form className="flex max-w-md gap-2" onSubmit={(event) => { event.preventDefault(); void create() }}>
         <label htmlFor="new-list-name" className="sr-only">New list name</label>
         <input id="new-list-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Name a new list, e.g. Comfort films"
-          className="min-w-0 flex-1 rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none" />
-        <button type="submit" className="rounded-full bg-brand px-4 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover">Create list</button>
+          className="min-h-11 min-w-0 flex-1 rounded-full border border-line-strong bg-surface px-4 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none" />
+        <button type="submit" className="min-h-11 rounded-full bg-brand px-4 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover">Create list</button>
       </form>
       {lists === null ? (
         <div className="poster-grid">{Array.from({ length: 4 }, (_, i) => <div key={i} className="skeleton aspect-square rounded-xl" />)}</div>

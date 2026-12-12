@@ -347,7 +347,7 @@ export default function TierList<R extends TierRating>({
           })}
         </div>
         {editable && hasCustom && (
-          <button type="button" onClick={() => void resetKind()} className="rounded-full px-3 py-1.5 text-sm font-semibold text-ink-muted hover:bg-raised hover:text-ink">
+          <button type="button" onClick={() => void resetKind()} className="min-h-11 rounded-full px-3.5 text-sm font-semibold text-ink-muted hover:bg-raised hover:text-ink">
             Reset to scores
           </button>
         )}

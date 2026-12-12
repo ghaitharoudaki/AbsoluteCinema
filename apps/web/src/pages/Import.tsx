@@ -245,7 +245,7 @@ export default function Import() {
                   role="radio"
                   aria-checked={provider === option}
                   onClick={() => setProvider(option)}
-                  className={`rounded-full px-5 py-2 text-sm font-semibold transition-colors ${
+                  className={`min-h-11 rounded-full px-5 py-2 text-sm font-semibold transition-colors ${
                     provider === option ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'
                   }`}
                 >
@@ -291,8 +291,8 @@ export default function Import() {
                 <p role="status" className="mt-1 text-sm text-ink-muted">{rows.length} titles loaded{matchedCount ? `, ${matchedCount} matched` : ''}{unmatchedCount ? `, ${unmatchedCount} without a match` : ''}</p>
               </div>
               <div className="flex gap-3">
-                <button type="button" onClick={() => void matchRows()} disabled={matching || importing} className="rounded-full border border-line px-4 py-2 text-sm font-semibold transition-colors hover:border-ink-muted disabled:cursor-wait disabled:opacity-60">{matching ? 'Matching…' : 'Match titles'}</button>
-                <button type="button" onClick={() => void applyImport()} disabled={importing || matching || matchedCount === 0} className="rounded-full bg-brand px-5 py-2 text-sm font-bold text-on-brand transition-colors hover:bg-brand-hover disabled:opacity-50">{importing ? 'Importing…' : matchedCount ? `Import ${matchedCount} matched` : 'Import matched'}</button>
+                <button type="button" onClick={() => void matchRows()} disabled={matching || importing} className="min-h-11 rounded-full border border-line px-4 py-2 text-sm font-semibold transition-colors hover:border-ink-muted disabled:cursor-wait disabled:opacity-60">{matching ? 'Matching…' : 'Match titles'}</button>
+                <button type="button" onClick={() => void applyImport()} disabled={importing || matching || matchedCount === 0} className="min-h-11 rounded-full bg-brand px-5 py-2 text-sm font-bold text-on-brand transition-colors hover:bg-brand-hover disabled:opacity-50">{importing ? 'Importing…' : matchedCount ? `Import ${matchedCount} matched` : 'Import matched'}</button>
               </div>
             </div>
             <div className="mt-6 max-h-96 overflow-y-auto divide-y divide-line">

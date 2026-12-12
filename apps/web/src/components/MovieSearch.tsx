@@ -153,7 +153,7 @@ export default function MovieSearch({ onSelect, showRecents = false }: MovieSear
           placeholder="Search films and series"
           aria-label="Search films and series"
           autoFocus
-          className="w-full rounded-full border border-line bg-raised py-3 pl-12 pr-12 text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+          className="w-full rounded-full border border-line-strong bg-raised py-3 pl-12 pr-12 text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
         />
         {loading && (
           <span
@@ -171,7 +171,7 @@ export default function MovieSearch({ onSelect, showRecents = false }: MovieSear
             type="button"
             aria-pressed={filter === f}
             onClick={() => setFilter(f)}
-            className={`rounded-full px-3.5 py-1 text-sm font-medium transition-colors ${
+            className={`min-h-11 rounded-full px-3.5 text-sm font-medium transition-colors ${
               filter === f ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'
             }`}
           >
@@ -236,7 +236,7 @@ export default function MovieSearch({ onSelect, showRecents = false }: MovieSear
                     setRecentSearched([])
                     saveRecent([])
                   }}
-                  className="rounded-full px-2.5 py-1 text-xs font-semibold text-ink-muted hover:bg-raised hover:text-ink"
+                  className="min-h-11 rounded-full px-2.5 text-sm font-semibold text-ink-muted hover:bg-raised hover:text-ink"
                 >
                   Clear
                 </button>
