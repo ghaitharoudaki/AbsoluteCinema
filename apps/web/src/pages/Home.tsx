@@ -122,7 +122,6 @@ export default function Home() {
     [user?.id],
   )
 
-  const [scope, setScope] = useState<'all' | 'following'>('all')
   const [hasMore, setHasMore] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
 
@@ -131,7 +130,7 @@ export default function Home() {
     try {
       const [home, page] = await Promise.all([
         api<HomeData>('home'),
-        api<SocialData & { ratings: Rating[]; hasMore: boolean }>(`feed?scope=${scope}`),
+        api<SocialData & { ratings: Rating[]; hasMore: boolean }>('feed'),
       ])
       setFeatured(home.featured)
       setRatings(page.ratings)
@@ -142,7 +141,7 @@ export default function Home() {
     } finally {
       setLoading(false)
     }
-  }, [applySocial, scope])
+  }, [applySocial])
 
   useEffect(() => {
     void load()
@@ -158,7 +157,7 @@ export default function Home() {
     if (!last) return
     setLoadingMore(true)
     try {
-      const page = await api<SocialData & { ratings: Rating[]; hasMore: boolean }>(`feed?scope=${scope}&before=${encodeURIComponent(last.created_at)}`)
+      const page = await api<SocialData & { ratings: Rating[]; hasMore: boolean }>(`feed?before=${encodeURIComponent(last.created_at)}`)
       setRatings((all) => [...all, ...page.ratings.filter((r) => !all.some((x) => x.id === r.id))])
       setHasMore(page.hasMore)
       applySocial(page, page.ratings.map((r) => r.id), true)
@@ -326,28 +325,8 @@ export default function Home() {
         <div className="min-w-0">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 className="font-display text-3xl font-extrabold">From the group</h2>
-              <p className="mt-1 text-sm text-ink-muted">The latest ratings. React, or reply to start a thread.</p>
-            </div>
-            <div role="radiogroup" aria-label="Show ratings from" className="inline-flex gap-1 rounded-full bg-raised p-1">
-              {([
-                ['all', 'Everyone'],
-                ['following', 'Following'],
-              ] as const).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={scope === value}
-                  onClick={() => {
-                    setLoading(true)
-                    setScope(value)
-                  }}
-                  className={`min-h-11 rounded-full px-4 text-sm font-semibold transition-colors ${scope === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}
-                >
-                  {label}
-                </button>
-              ))}
+              <h2 className="font-display text-3xl font-extrabold">From people you follow</h2>
+              <p className="mt-1 text-sm text-ink-muted">Their latest ratings and yours. React, or reply to start a thread.</p>
             </div>
           </div>
 
@@ -382,17 +361,16 @@ export default function Home() {
                   })
                 : (
                     <li className="rounded-2xl border border-dashed border-line px-6 py-10 text-center">
-                      <p className="font-display text-2xl font-extrabold">{scope === 'following' ? 'Nothing from people you follow' : 'The screen is dark'}</p>
-                      <p className="mt-1 text-sm text-ink-muted">{scope === 'following' ? 'Follow friends on the People page and their ratings land here.' : 'No one has rated anything yet. Be the first.'}</p>
-                      {scope === 'following' ? (
-                        <Link to="/people" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-bold text-on-brand hover:bg-brand-hover">
+                      <p className="font-display text-2xl font-extrabold">Nothing from people you follow yet</p>
+                      <p className="mt-1 text-sm text-ink-muted">Follow friends on the People page and their ratings land here.</p>
+                      <div className="mt-4 flex flex-wrap justify-center gap-2">
+                        <Link to="/people" className="inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-bold text-on-brand hover:bg-brand-hover">
                           Find people to follow
                         </Link>
-                      ) : (
-                        <button type="button" onClick={openSearch} className="mt-4 min-h-11 rounded-full bg-brand px-5 text-sm font-bold text-on-brand hover:bg-brand-hover">
+                        <button type="button" onClick={openSearch} className="min-h-11 rounded-full border border-line px-5 text-sm font-semibold text-ink hover:border-ink-muted">
                           Log a film
                         </button>
-                      )}
+                      </div>
                     </li>
                   )}
           </ol>
