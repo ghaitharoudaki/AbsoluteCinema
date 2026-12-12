@@ -293,7 +293,7 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
           <legend className={fieldLabel}>Who can see this log</legend>
           <div className="inline-flex gap-1 rounded-full bg-raised p-1">
             {([
-              [false, 'People I follow'],
+              [false, 'Everyone'],
               [true, 'Only me'],
             ] as const).map(([value, label]) => (
               <button
@@ -313,7 +313,7 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
           <p className="mt-2 text-xs text-ink-muted">
             {isPrivate
               ? 'Only you can see it. It still counts in your library and stats, but no one else sees it in the feed or on your profile.'
-              : 'People you follow see it in their feed and on your profile, where they can react and reply.'}
+              : 'Shows in the group feed and on your profile, where friends can react and reply.'}
           </p>
         </fieldset>
 

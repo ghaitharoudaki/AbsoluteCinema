@@ -434,11 +434,7 @@ export default function Profile() {
             movies={recentMovies}
             emptyState={
               <div className="rounded-2xl border border-dashed border-line px-6 py-8 text-sm text-ink-muted">
-                {isOwnProfile
-                  ? 'Nothing logged yet. Use Log a film to add your first.'
-                  : followsYou
-                    ? `${name} hasn’t logged anything yet.`
-                    : `${name} shares ratings only with people they follow.`}
+                {isOwnProfile ? 'Nothing logged yet. Use Log a film to add your first.' : `${name} hasn’t logged anything yet.`}
               </div>
             }
             onMovieClick={(movie) => setSelectedMovie(toSearchResult(movie))}
@@ -564,8 +560,8 @@ export default function Profile() {
                 </div>
                 <span className="mt-1 block text-xs text-ink-muted">
                   {profileForm.is_private
-                    ? 'Only people you follow see your lists and Top 5. Everyone can still find you and follow you.'
-                    : 'Anyone in the group can see your lists and Top 5. Your ratings always show only to people you follow.'}
+                    ? 'Only people you follow see your ratings, lists and Top 5. Everyone can still find you and follow you.'
+                    : 'Anyone in the group can see your ratings, lists and Top 5.'}
                 </span>
               </fieldset>
               <label className="block text-sm font-semibold">

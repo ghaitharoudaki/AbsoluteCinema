@@ -27,7 +27,7 @@ const sections: Record<Section, { title: string; subtitle: string }> = {
   'top-tv': { title: 'Top rated series', subtitle: 'The highest-rated shows on TMDB of all time.' },
   'award-movies': { title: 'Award-winning movies', subtitle: 'Academy Award winners for Best Picture.' },
   'award-tv': { title: 'Award-winning series', subtitle: 'Emmy winners for Outstanding Drama, Comedy and Limited Series.' },
-  friends: { title: 'Your friends are watching', subtitle: 'The latest titles logged by people who follow you.' },
+  friends: { title: 'Your friends are watching', subtitle: 'The latest titles logged by the group.' },
 }
 
 /** Page order. */
@@ -202,7 +202,7 @@ export default function Discover() {
       loading: friendsLoading,
       onOpen: openTitle,
       seeAllTo: '/discover?see=friends',
-      emptyText: 'Nothing shared with you yet. Titles show here when people who follow you log them.',
+      emptyText: 'No one has logged anything yet. Log yours and it shows up here for everyone.',
     },
   }
 
