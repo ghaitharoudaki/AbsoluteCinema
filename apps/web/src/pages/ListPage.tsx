@@ -84,7 +84,7 @@ export default function ListPage() {
       <div className="mx-auto max-w-xl px-6 py-20 text-center">
         <h1 className="font-display text-4xl font-extrabold">List not found</h1>
         <p className="mt-2 text-ink-muted">It may be private, or it was deleted.</p>
-        <Link to="/library?tab=lists" className="mt-5 inline-block rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-on-brand">Your lists</Link>
+        <Link to="/library?tab=lists" className="inline-flex min-h-11 items-center mt-5 rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-on-brand">Your lists</Link>
       </div>
     )
   }
@@ -96,13 +96,13 @@ export default function ListPage() {
       ) : editing ? (
         <form className="max-w-xl space-y-3" onSubmit={(event) => { event.preventDefault(); void save() }}>
           <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={80} required aria-label="List name"
-            className="w-full rounded-xl border border-line bg-raised px-4 py-2.5 font-display text-2xl font-extrabold text-ink focus:border-brand focus:outline-none" />
+            className="w-full rounded-xl border border-line-strong bg-raised px-4 py-2.5 font-display text-2xl font-extrabold text-ink focus:border-brand focus:outline-none" />
           <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} maxLength={500} rows={2} placeholder="What’s this list about?" aria-label="Description"
-            className="w-full rounded-xl border border-line bg-raised px-4 py-2.5 text-sm text-ink focus:border-brand focus:outline-none" />
+            className="w-full rounded-xl border border-line-strong bg-raised px-4 py-2.5 text-sm text-ink focus:border-brand focus:outline-none" />
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.is_private} onChange={(e) => setForm({ ...form, is_private: e.target.checked })} /> Only me</label>
           <div className="flex gap-2">
-            <button type="submit" className="rounded-full bg-brand px-5 py-2 text-sm font-bold text-on-brand">Save list</button>
-            <button type="button" onClick={() => setEditing(false)} className="rounded-full px-4 py-2 text-sm font-semibold text-ink-muted">Cancel</button>
+            <button type="submit" className="min-h-11 rounded-full bg-brand px-5 py-2 text-sm font-bold text-on-brand">Save list</button>
+            <button type="button" onClick={() => setEditing(false)} className="min-h-11 rounded-full px-4 py-2 text-sm font-semibold text-ink-muted">Cancel</button>
           </div>
         </form>
       ) : (
@@ -119,8 +119,8 @@ export default function ListPage() {
           </div>
           {own && (
             <div className="flex gap-2">
-              <button type="button" onClick={() => setEditing(true)} className="rounded-full border border-line px-4 py-2 text-sm font-semibold hover:border-ink-muted">Edit list</button>
-              <button type="button" onClick={() => void destroy()} className="rounded-full px-4 py-2 text-sm font-semibold text-danger hover:bg-danger/10">Delete</button>
+              <button type="button" onClick={() => setEditing(true)} className="min-h-11 rounded-full border border-line px-4 py-2 text-sm font-semibold hover:border-ink-muted">Edit list</button>
+              <button type="button" onClick={() => void destroy()} className="min-h-11 rounded-full px-4 py-2 text-sm font-semibold text-danger hover:bg-danger/10">Delete</button>
             </div>
           )}
         </header>

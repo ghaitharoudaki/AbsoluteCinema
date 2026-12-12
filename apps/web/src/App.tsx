@@ -22,9 +22,13 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
   if (loading) return (
     <div className="flex min-h-screen items-center justify-center bg-canvas text-ink" role="status">
-      <p className="text-center font-display text-5xl font-black uppercase leading-none">
-        Absolute<span className="text-brand">Cinema</span>
-        <span className="mt-3 block animate-pulse font-body text-sm font-medium normal-case text-ink-muted">Signing you in…</span>
+      {/* Shown on every full page load, signed in or not, so it says nothing about signing in */}
+      <p className="flex flex-col items-center text-center font-display text-5xl font-black uppercase leading-none">
+        <span>
+          Absolute<span className="text-brand">Cinema</span>
+        </span>
+        <span className="mt-4 h-6 w-6 animate-spin rounded-full border-2 border-ink-muted border-r-transparent" aria-hidden="true" />
+        <span className="sr-only">Loading…</span>
       </p>
     </div>
   )

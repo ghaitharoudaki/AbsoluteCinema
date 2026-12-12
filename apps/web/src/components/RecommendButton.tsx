@@ -62,7 +62,7 @@ export default function RecommendButton({ movieId, title, ensureMovieId, compact
           type="button"
           onClick={() => setOpen(true)}
           aria-label={`Send ${title} to a friend`}
-          className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+          className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold text-ink-muted transition-colors hover:bg-raised hover:text-ink"
         >
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M21 3L10 14M21 3l-7 18-4-7-7-4z" />
@@ -70,7 +70,7 @@ export default function RecommendButton({ movieId, title, ensureMovieId, compact
           Send
         </button>
       ) : (
-        <button type="button" onClick={() => setOpen(true)} className="rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-ink-muted">
+        <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-semibold text-ink transition-colors hover:border-ink-muted">
           Recommend
         </button>
       )}
@@ -96,7 +96,7 @@ export default function RecommendButton({ movieId, title, ensureMovieId, compact
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Search your followers and following"
                     aria-label="Search people"
-                    className="w-full rounded-full border border-line bg-raised px-4 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+                    className="min-h-11 w-full rounded-full border border-line-strong bg-raised px-4 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
                   />
                 )}
                 <ul className="max-h-64 space-y-1 overflow-y-auto overscroll-contain" aria-label="Send to">
@@ -124,19 +124,19 @@ export default function RecommendButton({ movieId, title, ensureMovieId, compact
                     maxLength={300}
                     rows={2}
                     placeholder="Why they’ll love it (goes in your chat)"
-                    className="mt-1.5 w-full rounded-xl border border-line bg-raised px-3.5 py-2.5 text-sm font-normal text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-line-strong bg-raised px-3.5 py-2.5 text-sm font-normal text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
                   />
                 </label>
               </>
             )}
           </div>
           <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-4">
-            <button type="button" onClick={close} className="rounded-full px-4 py-2 text-sm font-semibold text-ink-muted hover:bg-raised hover:text-ink">Cancel</button>
+            <button type="button" onClick={close} className="min-h-11 rounded-full px-4 py-2 text-sm font-semibold text-ink-muted hover:bg-raised hover:text-ink">Cancel</button>
             <button
               type="button"
               onClick={() => void send()}
               disabled={chosen.size === 0 || sending}
-              className="rounded-full bg-brand px-5 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover disabled:opacity-50"
+              className="min-h-11 rounded-full bg-brand px-5 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover disabled:opacity-50"
             >
               {sending ? 'Sending…' : chosen.size > 0 ? `Send to ${chosen.size}` : 'Send'}
             </button>

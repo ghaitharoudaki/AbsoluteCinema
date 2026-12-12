@@ -82,7 +82,7 @@ export default function BadgeIcons({ badges, isOwnProfile }: BadgeIconsProps) {
               type="button"
               onClick={() => setShowLocked((value) => !value)}
               aria-expanded={showLocked}
-              className="h-9 rounded-full border border-dashed border-line px-3 text-xs font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
+              className="min-h-11 rounded-full border border-dashed border-line px-3 text-sm font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
             >
               {showLocked ? 'Hide locked' : earned.length === 0 ? `${locked.length} badges to earn` : `+${locked.length} to unlock`}
             </button>

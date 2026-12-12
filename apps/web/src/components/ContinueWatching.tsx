@@ -113,7 +113,7 @@ export default function ContinueWatching({ refreshKey, onOpen }: { refreshKey: n
                   disabled={busy === movie.id}
                   onClick={() => void markNext(card)}
                   aria-label={`Mark ${movie.title} ${formatEpisode(card.nextUp)} watched`}
-                  className="mt-1.5 rounded-full border border-line px-3 py-1 text-xs font-semibold text-ink transition-colors hover:border-brand hover:text-brand disabled:opacity-60"
+                  className="min-h-11 mt-1.5 rounded-full border border-line px-3 text-sm font-semibold text-ink transition-colors hover:border-brand hover:text-brand disabled:opacity-60"
                 >
                   {busy === movie.id ? 'Saving…' : `✓ ${formatEpisode(card.nextUp)}`}
                 </button>

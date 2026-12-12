@@ -153,7 +153,7 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
   const fieldLabel = 'mb-2 block text-sm font-semibold'
 
   return (
-    <Dialog onClose={onCancel} title={existingRating ? `Edit your rating of ${movie.title}` : `Log ${movie.title}`}>
+    <Dialog onClose={onCancel} title={existingRating ? `Edit your rating of ${movie.title}` : `Log ${movie.title}`} pinnedFooter>
       <div className="flex items-start gap-4 border-b border-line p-6">
         {movie.poster_path ? (
           <img
@@ -184,10 +184,13 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
       >
         <div>
           <p id="rating-label" className={fieldLabel}>
-            Your rating <span className="font-normal text-ink-muted">{ratingOptional ? "(optional while you’re still watching)" : "(required)"}</span>
+            Your rating {ratingOptional && <span className="font-normal text-ink-muted">(optional while you’re still watching)</span>}
           </p>
           <StarRating value={rating} onChange={setRating} label="Your rating" />
-          <p className="mt-2 text-xs text-ink-muted">Click a star, or use the arrow keys. Half stars count.</p>
+          <p className="mt-2 text-xs text-ink-muted">
+            <span className="[@media(pointer:fine)]:hidden">Tap or drag across the stars. Use − and + for half steps.</span>
+            <span className="hidden [@media(pointer:fine)]:inline">Click or drag across the stars, or use the arrow keys. Half stars count.</span>
+          </p>
         </div>
 
         <div>
@@ -200,7 +203,7 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
             onChange={(e) => setDescription(e.target.value)}
             placeholder="What stuck with you?"
             rows={3}
-            className="w-full rounded-xl border border-line bg-raised px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+            className="w-full rounded-xl border border-line-strong bg-raised px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
           />
         </div>
 
@@ -215,7 +218,7 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
                 type="button"
                 aria-pressed={dateMode === mode}
                 onClick={() => setDateMode(mode)}
-                className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                className={`min-h-11 rounded-full px-4 text-sm font-medium transition-colors ${
                   dateMode === mode ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'
                 }`}
               >
@@ -231,7 +234,7 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
               value={exactDate}
               onChange={(e) => setExactDate(e.target.value)}
               max={new Date().toISOString().split('T')[0]}
-              className="mt-3 w-full rounded-xl border border-line bg-raised px-3.5 py-2.5 text-sm text-ink focus:border-brand focus:outline-none"
+              className="mt-3 w-full rounded-xl border border-line-strong bg-raised px-3.5 py-2.5 text-sm text-ink focus:border-brand focus:outline-none"
             />
           )}
           {dateMode === 'release' && (
@@ -255,7 +258,7 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
                   type="button"
                   aria-pressed={seriesStatus === value}
                   onClick={() => setSeriesStatus(value)}
-                  className={`rounded-xl px-2 py-2 text-sm font-medium transition-colors ${seriesStatus === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}
+                  className={`min-h-11 rounded-xl px-2 text-sm font-medium transition-colors ${seriesStatus === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}
                 >
                   {label}
                 </button>
@@ -269,7 +272,7 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
                 <select
                   value={throughSeason}
                   onChange={(event) => setThroughSeason(event.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-line bg-raised px-3.5 py-2.5 text-sm text-ink focus:border-brand focus:outline-none"
+                  className="mt-1.5 w-full rounded-xl border border-line-strong bg-raised px-3.5 py-2.5 text-sm text-ink focus:border-brand focus:outline-none"
                 >
                   <option value="">Keep the episodes I’ve ticked</option>
                   {Array.from({ length: seasonCount }, (_, i) => (
@@ -298,7 +301,7 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
                 type="button"
                 aria-pressed={isPrivate === value}
                 onClick={() => setIsPrivate(value)}
-                className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
+                className={`flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors ${
                   isPrivate === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'
                 }`}
               >
@@ -318,14 +321,15 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
           {error}
         </p>
 
-        <div className="-mx-6 -mb-6 flex flex-wrap items-center justify-end gap-2 border-t border-line bg-canvas/40 px-6 py-4">
+        {/* Pinned so the one action this sheet exists for is always in reach on a phone */}
+        <div className="sticky bottom-0 z-10 -mx-6 -mb-6 flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface/95 px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 backdrop-blur sm:pb-4">
           {existingRating && (
-            <div className="mr-auto flex items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-x-2 sm:mr-auto sm:w-auto">
               <button
                 type="button"
                 onClick={() => void handleRemove()}
                 disabled={removing || submitting}
-                className={`rounded-full px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-60 ${
+                className={`min-h-11 rounded-full px-3 text-sm font-semibold transition-colors disabled:opacity-60 ${
                   confirmingRemove ? 'bg-danger text-canvas hover:bg-danger/90' : 'text-ink-muted hover:text-danger'
                 }`}
               >
@@ -334,7 +338,7 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
               {confirmingRemove && !removing && (
                 <span className="text-xs text-ink-muted">
                   Its likes and comments go too.{' '}
-                  <button type="button" onClick={() => setConfirmingRemove(false)} className="font-semibold underline hover:text-ink">
+                  <button type="button" onClick={() => setConfirmingRemove(false)} className="min-h-11 px-1 font-semibold underline hover:text-ink">
                     Keep it
                   </button>
                 </span>
@@ -344,14 +348,15 @@ export default function RateMovie({ movie, onDone, onCancel, existingRating }: R
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-full px-4 py-2 text-sm font-semibold text-ink-muted transition-colors hover:bg-raised hover:text-ink"
+            // Phones close with the header ✕, so the footer holds just the main button.
+            className="hidden min-h-11 rounded-full px-4 text-sm font-semibold text-ink-muted transition-colors hover:bg-raised hover:text-ink sm:inline-flex sm:items-center"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-full bg-brand px-6 py-2 text-sm font-bold text-on-brand transition-colors hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60"
+            className="h-12 w-full rounded-full bg-brand px-6 text-base font-bold text-on-brand transition-colors hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60 sm:w-auto"
           >
             {submitting ? 'Saving…' : existingRating ? 'Save rating' : ratingOptional && rating === null ? 'Save progress' : isSeries ? 'Log series' : 'Log film'}
           </button>

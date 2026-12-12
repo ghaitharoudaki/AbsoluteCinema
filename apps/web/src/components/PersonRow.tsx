@@ -90,7 +90,7 @@ export default function PersonRow({
           disabled={busy}
           aria-pressed={person.is_following}
           aria-label={person.is_following ? `Unfollow ${name}` : person.follows_you ? `Follow ${name} back` : `Follow ${name}`}
-          className={`min-h-10 shrink-0 rounded-full px-4 py-2 text-sm font-bold transition-colors disabled:opacity-60 ${
+          className={`min-h-11 shrink-0 rounded-full px-4 py-2 text-sm font-bold transition-colors disabled:opacity-60 ${
             person.is_following ? 'border border-line text-ink hover:border-danger hover:text-danger' : 'bg-brand text-on-brand hover:bg-brand-hover'
           }`}
         >

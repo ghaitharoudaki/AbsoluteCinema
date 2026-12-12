@@ -86,9 +86,18 @@ const canSeeRating = (r: string, p: string, viewer: string) =>
 /* ---------------------------------------------------------------- reads */
 
 const me: Handler = async ({ user }) => {
-  const rows = await db()`SELECT id, username, display_name, avatar_url, bio, is_private FROM profiles WHERE id = ${user.id}`
+  const sql = db()
+  const [rows, counts] = await sql.transaction(
+    [
+      sql`SELECT id, username, display_name, avatar_url, bio, is_private FROM profiles WHERE id = ${user.id}`,
+      // For Home's "Get set up" card: has this person logged anything or followed anyone yet?
+      sql`SELECT (SELECT COUNT(*)::int FROM ratings WHERE user_id = ${user.id}) AS ratings,
+                 (SELECT COUNT(*)::int FROM follows WHERE follower_id = ${user.id}) AS following`,
+    ],
+    { readOnly: true },
+  )
   if (!rows[0]) throw new HttpError(404, 'Profile not found')
-  return { profile: rows[0], email: user.email }
+  return { profile: rows[0], email: user.email, stats: counts[0] }
 }
 
 async function socialFor(ratingIds: string[]) {

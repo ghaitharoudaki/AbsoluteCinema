@@ -28,7 +28,7 @@ export default function Privacy() {
         <h1 className="font-display text-[clamp(2.5rem,7vw,4rem)] font-black uppercase leading-[0.9]">Privacy and cookies</h1>
         <p className="mt-3 text-sm text-ink-muted">Last updated {UPDATED}</p>
         <p className={p}>
-          AbsoluteCinema is a small, private movie log for a group of friends. It has no ads, no analytics and no tracking. This page lists everything it stores
+          AbsoluteCinema is a small movie log for a group of friends. It has no ads, no analytics and no tracking. This page lists everything it stores
           and why.
         </p>
 
@@ -80,7 +80,7 @@ export default function Privacy() {
         </p>
 
         <p className="mt-12">
-          <Link to="/" className="rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-on-brand hover:bg-brand-hover">
+          <Link to="/" className="inline-flex min-h-11 items-center rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-on-brand hover:bg-brand-hover">
             Back to AbsoluteCinema
           </Link>
         </p>

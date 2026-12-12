@@ -101,7 +101,7 @@ export default function MovieShelf({
             type="button"
             onClick={() => setExpanded((value) => !value)}
             aria-expanded={expanded}
-            className="shrink-0 rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
+            className="min-h-11 shrink-0 rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink"
           >
             {expanded ? 'Show fewer' : `Show all ${movies.length}`}
           </button>
@@ -117,7 +117,7 @@ export default function MovieShelf({
                 type="button"
                 aria-pressed={kind === value}
                 onClick={() => setKind(value)}
-                className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${kind === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}
+                className={`min-h-11 rounded-full px-3.5 text-sm font-medium transition-colors ${kind === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}
               >
                 {label} <span className="tabular text-ink-muted">{counts[value]}</span>
               </button>
@@ -128,7 +128,7 @@ export default function MovieShelf({
             id={`${headingId}-sort`}
             value={sort}
             onChange={(event) => setSort(event.target.value as typeof sort)}
-            className="rounded-full border border-line bg-surface px-3.5 py-1.5 text-sm font-medium text-ink focus:border-brand focus:outline-none"
+            className="min-h-11 rounded-full border border-line-strong bg-surface px-3.5 text-sm font-medium text-ink focus:border-brand focus:outline-none"
           >
             <option value="recent">Newest first</option>
             <option value="high">Highest rated</option>
@@ -143,7 +143,7 @@ export default function MovieShelf({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search titles"
-            className="min-w-0 flex-1 rounded-full border border-line bg-surface px-4 py-1.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none sm:max-w-xs"
+            className="min-h-11 min-w-0 flex-1 rounded-full border border-line-strong bg-surface px-4 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none sm:max-w-xs"
           />
           {narrowed && (
             <span className="text-sm text-ink-muted tabular" role="status">

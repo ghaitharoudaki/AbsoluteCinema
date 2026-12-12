@@ -74,7 +74,7 @@ export default function AddToList({ movieId, title, ensureMovieId }: { movieId: 
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink transition-colors hover:border-ink-muted"
+        className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-semibold text-ink transition-colors hover:border-ink-muted"
       >
         Add to list
       </button>
@@ -101,8 +101,8 @@ export default function AddToList({ movieId, title, ensureMovieId }: { movieId: 
           <form className="flex gap-2 border-t border-line p-2" onSubmit={(event) => { event.preventDefault(); void create() }}>
             <label htmlFor="new-list" className="sr-only">New list name</label>
             <input id="new-list" value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={80} placeholder="New list…"
-              className="min-w-0 flex-1 rounded-full border border-line bg-raised px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none" />
-            <button type="submit" className="rounded-full bg-brand px-3 py-1.5 text-sm font-bold text-on-brand">Create</button>
+              className="min-h-11 min-w-0 flex-1 rounded-full border border-line-strong bg-raised px-3.5 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none" />
+            <button type="submit" className="min-h-11 rounded-full bg-brand px-3.5 text-sm font-bold text-on-brand">Create</button>
           </form>
         </div>
       )}

@@ -239,7 +239,7 @@ export default function Top5Picker({ items, editable, onSaved, library = [] }: T
                     role="tab"
                     aria-selected={source === value}
                     onClick={() => setSource(value)}
-                    className={`rounded-full px-3 py-2 text-sm font-semibold transition-colors ${source === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}
+                    className={`min-h-11 rounded-full px-3 py-2 text-sm font-semibold transition-colors ${source === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}
                   >
                     {label}
                   </button>
@@ -259,7 +259,7 @@ export default function Top5Picker({ items, editable, onSaved, library = [] }: T
                   value={logQuery}
                   onChange={(event) => setLogQuery(event.target.value)}
                   placeholder="Filter what you’ve logged"
-                  className="w-full rounded-full border border-line bg-raised px-4 py-2.5 text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+                  className="w-full rounded-full border border-line-strong bg-raised px-4 py-2.5 text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
                 />
                 {logChoices.length === 0 ? (
                   <p className="mt-3 rounded-xl border border-dashed border-line px-4 py-5 text-center text-sm text-ink-muted">

@@ -92,7 +92,7 @@ export default function PosterRail({
             </>
           )}
           {layout === 'rail' && seeAllTo && items.length > 0 && (
-            <Link to={seeAllTo} className="rounded-full px-3 py-2 text-sm font-semibold text-brand underline-offset-4 hover:underline">
+            <Link to={seeAllTo} className="inline-flex min-h-11 items-center rounded-full px-3 py-2 text-sm font-semibold text-brand underline-offset-4 hover:underline">
               See all<span className="sr-only"> {title}</span>
             </Link>
           )}

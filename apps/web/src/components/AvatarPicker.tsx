@@ -160,17 +160,17 @@ export default function AvatarPicker({ url, name, onSaved }: AvatarPickerProps) 
         </div>
         {error && <p role="alert" className="mt-3 rounded-xl bg-danger/10 px-3.5 py-2.5 text-sm text-danger">{error}</p>}
         <div className="mt-4 flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={() => setImage(null)} className="rounded-full px-4 py-2 text-sm font-semibold text-ink-muted hover:bg-raised hover:text-ink">
+          <button type="button" onClick={() => setImage(null)} className="min-h-11 rounded-full px-4 py-2 text-sm font-semibold text-ink-muted hover:bg-raised hover:text-ink">
             Cancel
           </button>
-          <button type="button" onClick={() => inputRef.current?.click()} className="rounded-full border border-line px-4 py-2 text-sm font-semibold hover:border-ink-muted">
+          <button type="button" onClick={() => inputRef.current?.click()} className="min-h-11 rounded-full border border-line px-4 py-2 text-sm font-semibold hover:border-ink-muted">
             Choose another
           </button>
           <button
             type="button"
             onClick={() => void save()}
             disabled={busy !== null}
-            className="rounded-full bg-brand px-5 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60"
+            className="min-h-11 rounded-full bg-brand px-5 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60"
           >
             {busy === 'save' ? 'Saving…' : 'Save photo'}
           </button>
@@ -200,7 +200,7 @@ export default function AvatarPicker({ url, name, onSaved }: AvatarPickerProps) 
           <p className="text-sm font-semibold">Profile photo</p>
           <p className="mt-0.5 text-xs text-ink-muted">Drop an image here, or choose one. JPEG, PNG, WebP or HEIC, up to 5 MB.</p>
           <div className="mt-2.5 flex flex-wrap gap-2">
-            <button type="button" onClick={() => inputRef.current?.click()} className="rounded-full bg-ink px-4 py-1.5 text-sm font-semibold text-canvas transition-opacity hover:opacity-85">
+            <button type="button" onClick={() => inputRef.current?.click()} className="min-h-11 rounded-full bg-ink px-4 text-sm font-semibold text-canvas transition-opacity hover:opacity-85">
               {url ? 'Change photo' : 'Choose photo'}
             </button>
             {url && (
@@ -208,7 +208,7 @@ export default function AvatarPicker({ url, name, onSaved }: AvatarPickerProps) 
                 type="button"
                 onClick={() => void remove()}
                 disabled={busy !== null}
-                className="rounded-full px-3 py-1.5 text-sm font-semibold text-ink-muted hover:bg-raised hover:text-danger disabled:opacity-60"
+                className="min-h-11 rounded-full px-3.5 text-sm font-semibold text-ink-muted hover:bg-raised hover:text-danger disabled:opacity-60"
               >
                 {busy === 'remove' ? 'Removing…' : 'Remove photo'}
               </button>

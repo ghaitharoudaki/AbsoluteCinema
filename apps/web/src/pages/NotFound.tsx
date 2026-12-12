@@ -13,10 +13,10 @@ export default function NotFound() {
         There’s nothing at <span className="break-all font-semibold text-ink">{pathname}</span>. The link may be old, or the page was moved.
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-2">
-        <Link to="/" className="rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-on-brand hover:bg-brand-hover">
+        <Link to="/" className="inline-flex min-h-11 items-center rounded-full bg-brand px-5 py-2.5 text-sm font-bold text-on-brand hover:bg-brand-hover">
           Go to home
         </Link>
-        <Link to="/discover" className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold hover:border-ink-muted">
+        <Link to="/discover" className="inline-flex min-h-11 items-center rounded-full border border-line px-5 py-2.5 text-sm font-semibold hover:border-ink-muted">
           Browse Discover
         </Link>
       </div>

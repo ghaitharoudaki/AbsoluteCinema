@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useId, useRef } from 'react'
 import { api, ApiError, errorMessage } from '../lib/api'
 import { useAuth } from '../lib/AuthContext'
 import { useLogFlow } from '../lib/LogFlow'
+import { useToast } from '../lib/Toast'
 import type { SearchResult } from '../components/MovieSearch'
 import { ensureMovieInDb, fetchMovieDetails } from '../lib/movies'
 import Dialog, { CloseButton } from './Dialog'
@@ -136,6 +137,9 @@ export default function MovieDetail({ movie, onRate, onClose }: MovieDetailProps
   const [status, setStatus] = useState<TitleStatus | null>(null)
   const [watchlistSaving, setWatchlistSaving] = useState(false)
   const [watchlistMessage, setWatchlistMessage] = useState<string | null>(null)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreId = useId()
+  const toast = useToast()
 
   useEffect(() => {
     fetchMovieDetails(movie.tmdb_id, movie.media_type).then((data) => {
@@ -170,9 +174,20 @@ export default function MovieDetail({ movie, onRate, onClose }: MovieDetailProps
 
     try {
       if (onWatchlist && status?.movieId) {
-        await api(`watchlist/${status.movieId}`, { method: 'DELETE' })
+        const movieId = status.movieId
+        await api(`watchlist/${movieId}`, { method: 'DELETE' })
         setStatus((current) => current && { ...current, onWatchlist: false })
-        setWatchlistMessage('Removed from your watchlist.')
+        // One tap removes it on touch, so make that tap easy to take back.
+        toast('Removed from your watchlist.', {
+          action: {
+            label: 'Undo',
+            onClick: () => {
+              api('watchlist', { method: 'POST', body: { movie_id: movieId } })
+                .then(() => setStatus((current) => current && { ...current, onWatchlist: true }))
+                .catch(() => toast("Couldn't put it back. Try adding it again.", { tone: 'error' }))
+            },
+          },
+        })
       } else {
         const movieId = await ensureMovieInDb(movie, details)
         await api('watchlist', { method: 'POST', body: { movie_id: movieId } })
@@ -204,7 +219,7 @@ export default function MovieDetail({ movie, onRate, onClose }: MovieDetailProps
     .join(', ')
 
   return (
-    <Dialog onClose={onClose} title={movie.title} size="lg">
+    <Dialog onClose={onClose} title={movie.title} size="lg" pinnedFooter>
       <div className="sm:max-h-[78vh] sm:overflow-y-auto">
         <div className="relative">
           {movie.poster_path && (
@@ -349,52 +364,78 @@ export default function MovieDetail({ movie, onRate, onClose }: MovieDetailProps
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-canvas/40 px-6 py-4">
-        <p role="status" className="mr-auto text-sm text-ink-muted">
-          {watchlistMessage}
-        </p>
-        {!myRating && (
+      {/* Pinned on phones so Rate it never sits under the cast and trailer */}
+      <div className="sticky bottom-0 z-10 border-t border-line bg-surface/95 px-6 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 backdrop-blur sm:pb-4">
+        {watchlistMessage && (
+          <p role="status" className="mb-3 text-sm text-ink-muted">
+            {watchlistMessage}
+          </p>
+        )}
+        {moreOpen && user && status && (
+          <div id={moreId} className="mb-3 flex flex-wrap items-center gap-2">
+            <AddToList movieId={status.movieId} title={movie.title} ensureMovieId={() => ensureMovieInDb(movie, details)} />
+            <RecommendButton movieId={status.movieId} title={movie.title} ensureMovieId={() => ensureMovieInDb(movie, details)} />
+            {details?.release_date && details.release_date > new Date().toISOString().slice(0, 10) && (
+              <ReminderButton movieId={status.movieId} title={movie.title} releaseDate={details.release_date} ensureMovieId={() => ensureMovieInDb(movie, details)} />
+            )}
+            {status.rating && (
+              <ShareCardButton
+                kind="rating"
+                data={{ title: movie.title, year: movie.release_year, posterPath: movie.poster_path, rating: Number(status.rating.rating), review: status.rating.description, mediaType: movie.media_type }}
+              />
+            )}
+          </div>
+        )}
+        <div className="flex items-center gap-2">
+          {!myRating && (
+            <button
+              type="button"
+              onClick={() => void toggleWatchlist()}
+              disabled={watchlistSaving || !status}
+              aria-pressed={onWatchlist}
+              aria-label={onWatchlist ? 'Remove from watchlist' : 'Add to watchlist'}
+              title={onWatchlist ? 'On your watchlist' : 'Add to watchlist'}
+              className={`flex size-11 shrink-0 items-center justify-center rounded-full border transition-colors disabled:cursor-wait disabled:opacity-60 ${
+                onWatchlist ? 'border-brand/40 bg-brand/10 text-brand' : 'border-line-strong text-ink hover:bg-raised'
+              }`}
+            >
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill={onWatchlist ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                <path strokeLinejoin="round" d="M6 3.5h12v17l-6-4-6 4z" />
+              </svg>
+            </button>
+          )}
+          {user && status && (
+            <button
+              type="button"
+              onClick={() => setMoreOpen((open) => !open)}
+              aria-expanded={moreOpen}
+              aria-controls={moreId}
+              aria-label="More actions: add to list, recommend, remind, share"
+              title="More"
+              className={`flex size-11 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                moreOpen ? 'border-ink-muted bg-raised text-ink' : 'border-line-strong text-ink hover:bg-raised'
+              }`}
+            >
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
+                <circle cx="5" cy="12" r="1.8" />
+                <circle cx="12" cy="12" r="1.8" />
+                <circle cx="19" cy="12" r="1.8" />
+              </svg>
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => void toggleWatchlist()}
-            disabled={watchlistSaving || !status}
-            aria-pressed={onWatchlist}
-            title={onWatchlist ? 'Remove from your watchlist' : undefined}
-            className={`group rounded-full border px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-wait disabled:opacity-60 ${
-              onWatchlist ? 'border-brand/40 bg-brand/10 text-brand hover:border-danger hover:bg-danger/10 hover:text-danger' : 'border-line text-ink hover:border-ink-muted'
-            }`}
+            onClick={() => onRate(myRating ?? undefined)}
+            disabled={!status}
+            aria-busy={!status}
+            className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-brand px-6 text-base font-bold text-on-brand transition-colors hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60 sm:ml-auto sm:flex-none"
           >
-            {watchlistSaving ? 'Saving…' : onWatchlist ? (
-              <>
-                <span className="group-hover:hidden">On your watchlist</span>
-                <span className="hidden group-hover:inline">Remove from watchlist</span>
-              </>
-            ) : 'Add to watchlist'}
+            {!status && (
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" />
+            )}
+            {myRating ? 'Edit rating' : 'Rate it'}
           </button>
-        )}
-        {user && status && (
-          <AddToList movieId={status.movieId} title={movie.title} ensureMovieId={() => ensureMovieInDb(movie, details)} />
-        )}
-        {user && status && (
-          <RecommendButton movieId={status.movieId} title={movie.title} ensureMovieId={() => ensureMovieInDb(movie, details)} />
-        )}
-        {user && status && details?.release_date && details.release_date > new Date().toISOString().slice(0, 10) && (
-          <ReminderButton movieId={status.movieId} title={movie.title} releaseDate={details.release_date} ensureMovieId={() => ensureMovieInDb(movie, details)} />
-        )}
-        {user && status?.rating && (
-          <ShareCardButton
-            kind="rating"
-            data={{ title: movie.title, year: movie.release_year, posterPath: movie.poster_path, rating: Number(status.rating.rating), review: status.rating.description, mediaType: movie.media_type }}
-          />
-        )}
-        <button
-          type="button"
-          onClick={() => onRate(myRating ?? undefined)}
-          disabled={!status}
-          className="rounded-full bg-brand px-6 py-2 text-sm font-bold text-on-brand transition-colors hover:bg-brand-hover disabled:cursor-wait disabled:opacity-60"
-        >
-          {myRating ? 'Edit rating' : 'Rate it'}
-        </button>
+        </div>
       </div>
     </Dialog>
   )

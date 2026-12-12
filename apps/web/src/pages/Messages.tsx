@@ -106,7 +106,7 @@ function ConversationList({ conversations, active }: { conversations: Conversati
     <>
       <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3.5">
         <h1 className="font-display text-3xl font-extrabold">Messages</h1>
-        <button type="button" onClick={() => setPicking(true)} className="rounded-full bg-brand px-4 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover">
+        <button type="button" onClick={() => setPicking(true)} className="min-h-11 rounded-full bg-brand px-4 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover">
           New chat
         </button>
       </div>
@@ -182,7 +182,7 @@ function NewChatDialog({ onClose }: { onClose: () => void }) {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search your followers and following"
               aria-label="Search people"
-              className="w-full rounded-full border border-line bg-raised px-4 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+              className="min-h-11 w-full rounded-full border border-line-strong bg-raised px-4 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
             />
             <ul className="max-h-72 space-y-1 overflow-y-auto overscroll-contain">
               {shown.map((p) => (
@@ -360,7 +360,7 @@ function Thread({ username, onChanged }: { username: string; onChanged: () => vo
   return (
     <>
       <header className="flex items-center gap-3 border-b border-line px-3 py-2.5 sm:px-4">
-        <Link to="/messages" className="flex h-9 w-9 items-center justify-center rounded-full text-ink-muted hover:bg-raised hover:text-ink md:hidden" aria-label="All chats">
+        <Link to="/messages" className="flex size-11 items-center justify-center rounded-full text-ink-muted hover:bg-raised hover:text-ink md:hidden" aria-label="All chats">
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" /></svg>
         </Link>
         <Link to={`/profile/${partner?.username ?? username}`} className="flex min-w-0 items-center gap-3 rounded-full">
@@ -376,14 +376,14 @@ function Thread({ username, onChanged }: { username: string; onChanged: () => vo
         {error && !data ? (
           <div role="alert" className="m-auto max-w-xs py-10 text-center text-sm text-danger">
             {error}
-            <button type="button" onClick={() => void load()} className="mt-3 block w-full rounded-full border border-danger/40 py-1.5 font-semibold">Try again</button>
+            <button type="button" onClick={() => void load()} className="min-h-11 mt-3 block w-full rounded-full border border-danger/40 font-semibold">Try again</button>
           </div>
         ) : !data ? (
           <div className="space-y-3">{['w-2/3', 'ml-auto w-1/2', 'w-3/5'].map((w, i) => <div key={i} className={`skeleton h-12 rounded-2xl ${w}`} />)}</div>
         ) : (
           <>
             {data.hasMore && (
-              <button type="button" onClick={() => void loadOlder()} disabled={loadingOlder} className="mx-auto mb-4 block rounded-full border border-line px-4 py-1.5 text-xs font-semibold text-ink-muted hover:text-ink disabled:opacity-60">
+              <button type="button" onClick={() => void loadOlder()} disabled={loadingOlder} className="min-h-11 mx-auto mb-4 block rounded-full border border-line px-4 text-sm font-semibold text-ink-muted hover:text-ink disabled:opacity-60">
                 {loadingOlder ? 'Loading…' : 'Load earlier messages'}
               </button>
             )}
@@ -433,7 +433,7 @@ function Thread({ username, onChanged }: { username: string; onChanged: () => vo
                         <button
                           type="button"
                           onClick={() => void remove(m.id)}
-                          className={`shrink-0 rounded-full px-2 py-1 text-xs font-semibold text-ink-muted hover:text-danger focus:opacity-100 ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+                          className={`min-h-11 shrink-0 rounded-full px-2 text-sm font-semibold text-ink-muted hover:text-danger focus:opacity-100 ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
                         >
                           Delete<span className="sr-only"> message</span>
                         </button>
@@ -446,7 +446,7 @@ function Thread({ username, onChanged }: { username: string; onChanged: () => vo
                         ) : saved.has(m.id) ? (
                           <span className="rounded-full bg-raised px-2.5 py-1 font-semibold text-ink-muted">On your watchlist</span>
                         ) : (
-                          <button type="button" onClick={() => void save(m)} className="rounded-full border border-line px-2.5 py-1 font-semibold text-ink hover:border-ink-muted">
+                          <button type="button" onClick={() => void save(m)} className="min-h-11 rounded-full border border-line px-2.5 font-semibold text-ink hover:border-ink-muted">
                             Save to watchlist
                           </button>
                         )}
@@ -481,7 +481,7 @@ function Thread({ username, onChanged }: { username: string; onChanged: () => vo
             disabled={!data}
             aria-label="Send a title"
             title="Send a title"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-raised hover:text-brand disabled:opacity-50"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-raised hover:text-brand disabled:opacity-50"
           >
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
               <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -503,13 +503,13 @@ function Thread({ username, onChanged }: { username: string; onChanged: () => vo
               }
             }}
             placeholder={`Message ${name}`}
-            className="min-h-10 min-w-0 flex-1 resize-none rounded-[1.25rem] border border-line bg-raised px-4 py-2 text-[15px] leading-snug text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+            className="min-h-10 min-w-0 flex-1 resize-none rounded-[1.25rem] border border-line-strong bg-raised px-4 py-2 text-[15px] leading-snug text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
           />
           <button
             type="submit"
             disabled={!draft.trim()}
             aria-label="Send"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand transition-opacity hover:bg-brand-hover disabled:opacity-40"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand transition-opacity hover:bg-brand-hover disabled:opacity-40"
           >
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h13M13 6l6 6-6 6" />

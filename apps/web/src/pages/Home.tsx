@@ -76,7 +76,7 @@ function greeting(hour: number) {
 export default function Home() {
   usePageTitle('Home')
   const { user } = useAuth()
-  const { me } = useMe()
+  const { me, stats, refresh: refreshMe } = useMe()
   const { openSearch, openTitle, version } = useLogFlow()
   const toast = useToast()
 
@@ -147,6 +147,11 @@ export default function Home() {
   useEffect(() => {
     void load()
   }, [load, version])
+
+  // Keep the "Get set up" checks current after logging or following someone elsewhere.
+  useEffect(() => {
+    refreshMe()
+  }, [refreshMe, version])
 
   const loadMore = async () => {
     const last = ratings[ratings.length - 1]
@@ -220,26 +225,48 @@ export default function Home() {
     await reloadSocial(ratingId)
   }
 
-  const deleteComment = async (comment: Comment) => {
-    try {
-      await api(`comments/${comment.id}`, { method: 'DELETE' })
-      setComments((all) => ({ ...all, [comment.rating_id]: (all[comment.rating_id] || []).filter((c) => c.id !== comment.id) }))
-      toast('Comment deleted')
-    } catch (error) {
-      toast(errorMessage(error, 'That comment couldn’t be deleted. Try again.'), { tone: 'error' })
-    }
+  // Optimistic with Undo: the reply disappears at once and is only deleted on the server
+  // once the toast goes away, so a mis-tap next to someone's name is easy to take back.
+  const deleteComment = (comment: Comment) => {
+    const index = (comments[comment.rating_id] || []).findIndex((c) => c.id === comment.id)
+    const restore = () =>
+      setComments((all) => {
+        const list = all[comment.rating_id] || []
+        if (list.some((c) => c.id === comment.id)) return all
+        const next = [...list]
+        next.splice(index < 0 ? next.length : Math.min(index, next.length), 0, comment)
+        return { ...all, [comment.rating_id]: next }
+      })
+    setComments((all) => ({ ...all, [comment.rating_id]: (all[comment.rating_id] || []).filter((c) => c.id !== comment.id) }))
+    toast('Reply deleted', {
+      action: { label: 'Undo', onClick: restore },
+      onExpire: () => {
+        api(`comments/${comment.id}`, { method: 'DELETE' }).catch((error) => {
+          restore()
+          toast(errorMessage(error, 'That reply couldn’t be deleted. Try again.'), { tone: 'error' })
+        })
+      },
+    })
   }
 
   const weekAgo = Date.now() - 7 * 24 * 3600 * 1000
   const thisWeek = ratings.filter((r) => Date.parse(r.created_at) > weekAgo).length
 
   return (
-    <div className="mx-auto max-w-6xl space-y-14 px-4 py-10 sm:px-6">
-      <section className="hero-in flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-6 sm:px-6 md:space-y-14 md:py-10">
+      <section className="hero-in flex flex-col gap-4 md:flex-row md:items-end md:justify-between md:gap-6">
         <div>
-          <p className="text-sm font-semibold text-brand">{greeting(new Date().getHours())}</p>
-          <h1 className="mt-1 font-display text-[clamp(3rem,8vw,5.5rem)] font-black uppercase leading-[0.85]">{firstName}</h1>
-          <p className="mt-3 max-w-lg text-ink-muted">
+          {/* Phones: one line, so the feed starts higher. Larger screens keep the marquee name. */}
+          <h1 className="font-display font-black uppercase">
+            <span className="block text-4xl leading-none md:hidden">
+              {greeting(new Date().getHours())}, {firstName}
+            </span>
+            <span className="hidden md:block">
+              <span className="block font-body text-sm font-semibold normal-case text-brand">{greeting(new Date().getHours())}</span>
+              <span className="mt-1 block text-[clamp(3rem,8vw,5.5rem)] leading-[0.85]">{firstName}</span>
+            </span>
+          </h1>
+          <p className="mt-2 max-w-lg text-ink-muted md:mt-3">
             {loading
               ? 'Catching up on what your friends watched…'
               : thisWeek > 0
@@ -247,14 +274,29 @@ export default function Home() {
                 : 'Quiet week in the group. Log something and get the conversation going.'}
           </p>
         </div>
-        <nav aria-label="Shortcuts" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
+        {/* Phones: one swipeable row of the extras that aren't in the tab bar */}
+        <nav aria-label="Shortcuts" className="rail -mx-4 flex gap-2 overflow-x-auto px-4 md:hidden">
+          {([
+            ['/quick-rate', 'Quick rate', 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z'],
+            ['/movie-night', 'Movie night', 'M4 6h16v10H4zM8 20h8M12 16v4'],
+            ['/wrapped', 'Wrapped', 'M4 19V9m6 10V5m6 14v-7m4 7H2'],
+          ] as const).map(([to, label, d]) => (
+            <Link key={to} to={to} className="flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-semibold transition-colors hover:border-ink-muted">
+              <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0 text-brand" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d={d} />
+              </svg>
+              {label}
+            </Link>
+          ))}
+        </nav>
+        <nav aria-label="Shortcuts" className="hidden flex-wrap justify-end gap-2 md:flex">
           {([
             ['/discover', 'Find something', 'M12 21a9 9 0 100-18 9 9 0 000 18zM15.5 8.5l-2 5-5 2 2-5z'],
             ['/quick-rate', 'Quick rate', 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z'],
             ['/movie-night', 'Movie night', 'M4 6h16v10H4zM8 20h8M12 16v4'],
             ['/messages', 'Messages', 'M4 5h16v11H9l-5 4z'],
           ] as const).map(([to, label, d]) => (
-            <Link key={to} to={to} className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm font-semibold transition-colors hover:border-ink-muted sm:rounded-full sm:py-2">
+            <Link key={to} to={to} className="flex min-h-11 items-center gap-2.5 rounded-full border border-line bg-surface px-4 text-sm font-semibold transition-colors hover:border-ink-muted">
               <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0 text-brand" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d={d} />
               </svg>
@@ -264,6 +306,8 @@ export default function Home() {
         </nav>
       </section>
 
+      {me && stats && <GetSetUp userId={me.id} stats={stats} onLog={openSearch} />}
+
       <NewEpisodes onOpen={openTitle} />
 
       <ContinueWatching refreshKey={version} onOpen={openTitle} />
@@ -271,7 +315,7 @@ export default function Home() {
       {loadError && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">
           {loadError}
-          <button type="button" onClick={() => void load()} className="rounded-full border border-danger/40 px-3 py-1 font-semibold hover:bg-danger/10">
+          <button type="button" onClick={() => void load()} className="min-h-11 rounded-full border border-danger/40 px-4 font-semibold hover:bg-danger/10">
             Try again
           </button>
         </div>
@@ -299,7 +343,7 @@ export default function Home() {
                     setLoading(true)
                     setScope(value)
                   }}
-                  className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${scope === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}
+                  className={`min-h-11 rounded-full px-4 text-sm font-semibold transition-colors ${scope === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}
                 >
                   {label}
                 </button>
@@ -318,7 +362,7 @@ export default function Home() {
                       <Fragment key={rating.id}>
                         {showLabel && (
                           <li className={`flex items-center gap-3 ${i === 0 ? '' : 'pt-4'}`}>
-                            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">{label}</h3>
+                            <h3 className="text-sm font-semibold text-ink-muted">{label}</h3>
                             <span className="h-px flex-1 bg-line" aria-hidden="true" />
                           </li>
                         )}
@@ -330,7 +374,7 @@ export default function Home() {
                           onOpen={() => openTitle(toSearchResult(rating.movie))}
                           onReact={(kind) => void toggleReaction(rating.id, kind)}
                           onComment={(content) => addComment(rating.id, content)}
-                          onDeleteComment={(comment) => void deleteComment(comment)}
+                          onDeleteComment={deleteComment}
                           onSave={rating.user_id !== user?.id && rating.my_rating == null ? () => void saveToWatchlist(rating) : undefined}
                         />
                       </Fragment>
@@ -340,9 +384,15 @@ export default function Home() {
                     <li className="rounded-2xl border border-dashed border-line px-6 py-10 text-center">
                       <p className="font-display text-2xl font-extrabold">{scope === 'following' ? 'Nothing from people you follow' : 'The screen is dark'}</p>
                       <p className="mt-1 text-sm text-ink-muted">{scope === 'following' ? 'Follow friends on the People page and their ratings land here.' : 'No one has rated anything yet. Be the first.'}</p>
-                      <button type="button" onClick={openSearch} className="mt-4 rounded-full bg-brand px-5 py-2 text-sm font-bold text-on-brand hover:bg-brand-hover">
-                        Log a film
-                      </button>
+                      {scope === 'following' ? (
+                        <Link to="/people" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-bold text-on-brand hover:bg-brand-hover">
+                          Find people to follow
+                        </Link>
+                      ) : (
+                        <button type="button" onClick={openSearch} className="mt-4 min-h-11 rounded-full bg-brand px-5 text-sm font-bold text-on-brand hover:bg-brand-hover">
+                          Log a film
+                        </button>
+                      )}
                     </li>
                   )}
           </ol>
@@ -352,7 +402,7 @@ export default function Home() {
                 type="button"
                 onClick={() => void loadMore()}
                 disabled={loadingMore}
-                className="mt-4 w-full rounded-full border border-line py-2.5 text-sm font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink disabled:cursor-wait disabled:opacity-60"
+                className="mt-4 min-h-11 w-full rounded-full border border-line text-sm font-semibold text-ink-muted transition-colors hover:border-ink-muted hover:text-ink disabled:cursor-wait disabled:opacity-60"
               >
                 {loadingMore ? 'Loading older ratings…' : 'Show older ratings'}
               </button>
@@ -485,7 +535,7 @@ function FeedCard({ rating, reactions, comments, myId, onOpen, onReact, onCommen
     }
   }
 
-  const action = 'flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold transition-colors'
+  const action = 'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold transition-colors'
 
   const reactionButton = (kind: 'like' | 'dislike') => {
     const active = reactions?.mine === kind
@@ -501,7 +551,7 @@ function FeedCard({ rating, reactions, comments, myId, onOpen, onReact, onCommen
         <svg viewBox="0 0 24 24" className={`h-4 w-4 transition-transform ${kind === 'dislike' ? 'rotate-180' : ''} ${active ? 'scale-110' : ''}`} fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} aria-hidden="true">
           <path strokeLinejoin="round" d="M7 11v9H4v-9h3zm0 0l4-8a2 2 0 012 2v4h5.5a2 2 0 012 2.3l-1.2 7A2 2 0 0117.3 20H7" />
         </svg>
-        {count > 0 && <span className="tabular">{count}</span>}
+        {count > 0 ? <span className="tabular">{count}</span> : kind === 'like' && <span aria-hidden="true">Like</span>}
       </button>
     )
   }
@@ -554,7 +604,7 @@ function FeedCard({ rating, reactions, comments, myId, onOpen, onReact, onCommen
             <blockquote className="mt-2.5 border-l-2 border-brand/50 pl-3 text-sm leading-relaxed text-ink/90">
               <p className={expanded ? 'whitespace-pre-wrap' : 'line-clamp-3'}>{rating.description}</p>
               {longReview && (
-                <button type="button" onClick={() => setExpanded((v) => !v)} className="mt-0.5 text-xs font-semibold text-ink-muted hover:text-ink">
+                <button type="button" onClick={() => setExpanded((v) => !v)} className="-my-1 min-h-11 text-sm font-semibold text-ink-muted hover:text-ink">
                   {expanded ? 'Show less' : 'Read more'}
                 </button>
               )}
@@ -563,7 +613,7 @@ function FeedCard({ rating, reactions, comments, myId, onOpen, onReact, onCommen
         </div>
       </div>
 
-      <div className="flex items-center gap-0.5 border-t border-line px-2 py-1">
+      <div className="flex items-center gap-1 border-t border-line px-1">
         {reactionButton('like')}
         {reactionButton('dislike')}
         <button
@@ -578,7 +628,7 @@ function FeedCard({ rating, reactions, comments, myId, onOpen, onReact, onCommen
           {comments.length > 0 ? comments.length : 'Reply'}
           {comments.length > 0 && <span className="sr-only"> {comments.length === 1 ? 'reply' : 'replies'}</span>}
         </button>
-        <span className="ml-auto flex items-center gap-0.5">
+        <span className="ml-auto flex items-center gap-1">
           {onSave && (
             <button
               type="button"
@@ -603,7 +653,7 @@ function FeedCard({ rating, reactions, comments, myId, onOpen, onReact, onCommen
       {(comments.length > 0 || replying) && (
         <div className="space-y-2 border-t border-line bg-raised/40 px-4 py-3">
           {comments.length > 2 && !showAll && (
-            <button type="button" onClick={() => setShowAll(true)} className="text-xs font-semibold text-ink-muted hover:text-ink">
+            <button type="button" onClick={() => setShowAll(true)} className="min-h-11 text-sm font-semibold text-ink-muted hover:text-ink">
               Show {comments.length - 2} earlier {comments.length - 2 === 1 ? 'reply' : 'replies'}
             </button>
           )}
@@ -618,7 +668,7 @@ function FeedCard({ rating, reactions, comments, myId, onOpen, onReact, onCommen
                       <Link to={`/profile/${who}`} className="font-semibold hover:underline">{who}</Link> <span className="text-ink/85">{comment.content}</span>
                     </p>
                     {(comment.user_id === myId || isMine) && (
-                      <button type="button" onClick={() => onDeleteComment(comment)} className="shrink-0 text-xs font-medium text-ink-muted opacity-100 hover:text-danger sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100">
+                      <button type="button" onClick={() => onDeleteComment(comment)} className="-my-2.5 min-h-11 shrink-0 rounded-full px-3 text-sm font-medium text-ink-muted opacity-100 hover:text-danger sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100">
                         Delete
                       </button>
                     )}
@@ -644,12 +694,12 @@ function FeedCard({ rating, reactions, comments, myId, onOpen, onReact, onCommen
               onChange={(event) => setDraft(event.target.value)}
               placeholder={isMine ? 'Add to the conversation' : `Reply to ${username}`}
               maxLength={500}
-              className="min-w-0 flex-1 rounded-full border border-line bg-surface px-4 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+              className="min-h-11 min-w-0 flex-1 rounded-full border border-line-strong bg-surface px-4 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
             />
             <button
               type="submit"
               disabled={posting || !draft.trim()}
-              className="rounded-full px-4 py-2 text-sm font-semibold text-brand transition-colors hover:bg-brand/10 disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-11 rounded-full px-4 text-sm font-semibold text-brand transition-colors hover:bg-brand/10 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {posting ? 'Posting…' : 'Post'}
             </button>
@@ -697,6 +747,85 @@ function NewEpisodes({ onOpen }: { onOpen: (item: ReturnType<typeof toSearchResu
             </button>
           </li>
         ))}
+      </ul>
+    </section>
+  )
+}
+
+/**
+ * First-run checklist: shown until you've logged something and followed someone,
+ * or closed it. The two things that make the app useful on day one.
+ */
+function GetSetUp({ userId, stats, onLog }: { userId: string; stats: { ratings: number; following: number }; onLog: () => void }) {
+  const key = `ac:setup-dismissed:${userId}`
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return localStorage.getItem(key) === '1'
+    } catch {
+      return false
+    }
+  })
+  const logged = stats.ratings > 0
+  const following = stats.following > 0
+  if (dismissed || (logged && following)) return null
+
+  const dismiss = () => {
+    setDismissed(true)
+    try {
+      localStorage.setItem(key, '1')
+    } catch {
+      /* private mode: hide for this visit only */
+    }
+  }
+
+  const steps = [
+    { done: logged, label: 'Import from Letterboxd or Simkl', hint: 'Bring your history over in one go', to: '/import' },
+    { done: following, label: 'Follow your friends', hint: 'Their ratings fill your feed', to: '/people' },
+    { done: logged, label: 'Log your first film', hint: 'Search, rate, done', onClick: onLog },
+  ]
+  const row = 'flex min-h-14 w-full items-center gap-3 rounded-xl px-3 text-left transition-colors hover:bg-raised'
+
+  return (
+    <section aria-labelledby="get-set-up" className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="get-set-up" className="font-display text-2xl font-extrabold">Get set up</h2>
+          <p className="text-sm text-ink-muted">{steps.filter((step) => step.done).length} of 3 done</p>
+        </div>
+        <button type="button" onClick={dismiss} className="min-h-11 rounded-full px-3 text-sm font-semibold text-ink-muted hover:bg-raised hover:text-ink">
+          Hide
+        </button>
+      </div>
+      <ul className="mt-2 space-y-1">
+        {steps.map((step) => {
+          const body = (
+            <>
+              <span
+                className={`flex size-7 shrink-0 items-center justify-center rounded-full border-2 ${step.done ? 'border-success bg-success text-canvas' : 'border-line-strong'}`}
+                aria-hidden="true"
+              >
+                {step.done && (
+                  <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={3}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className={`block text-sm font-semibold ${step.done ? 'text-ink-muted line-through' : ''}`}>{step.label}</span>
+                <span className="block text-xs text-ink-muted">{step.done ? 'Done' : step.hint}</span>
+              </span>
+            </>
+          )
+          return (
+            <li key={step.label}>
+              {step.to ? (
+                <Link to={step.to} className={row}>{body}</Link>
+              ) : (
+                <button type="button" onClick={step.onClick} className={row}>{body}</button>
+              )}
+            </li>
+          )
+        })}
       </ul>
     </section>
   )
