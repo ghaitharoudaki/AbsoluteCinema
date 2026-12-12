@@ -140,6 +140,8 @@ const home: Handler = async ({ user }) => {
          JOIN movies m ON m.id = r.movie_id
          JOIN profiles p ON p.id = r.user_id
          WHERE ${visible}
+           -- Discover's "Your friends are watching": people you follow, like the feed
+           AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = $1 AND f.following_id = r.user_id)
          ORDER BY r.created_at DESC
          LIMIT 20`,
         [user.id],
@@ -159,11 +161,10 @@ const home: Handler = async ({ user }) => {
 }
 
 /**
- * Home feed, 20 at a time. `scope=following` keeps only people you follow; `before` pages back in time.
+ * Home feed, 20 at a time: your own logs and those of people you follow. `before` pages back in time.
  * Each row carries your own score for the same title (my_rating) when you've rated it.
  */
 const feed: Handler = async ({ user, url }) => {
-  const scope = url.searchParams.get('scope') === 'following' ? 'following' : 'all'
   const before = url.searchParams.get('before')
   const beforeTs = before && !Number.isNaN(Date.parse(before)) ? new Date(before).toISOString() : null
   const rows = await db().query(
@@ -174,10 +175,10 @@ const feed: Handler = async ({ user, url }) => {
      FROM ratings r JOIN movies m ON m.id = r.movie_id JOIN profiles p ON p.id = r.user_id
      WHERE ${canSeeRating('r', 'p', '$1')}
        AND ($2::timestamptz IS NULL OR r.created_at < $2::timestamptz)
-       AND ($3 = 'all' OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = $1 AND f.following_id = r.user_id))
+       AND (r.user_id = $1 OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = $1 AND f.following_id = r.user_id))
      ORDER BY r.created_at DESC
      LIMIT 20`,
-    [user.id, beforeTs, scope],
+    [user.id, beforeTs],
   )
   const social = await socialFor(rows.map((row) => row.id as string))
   return { ratings: rows, hasMore: rows.length === 20, ...social }

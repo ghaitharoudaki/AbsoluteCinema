@@ -1,6 +1,7 @@
 import { Auth, type AuthConfig } from '@auth/core'
 import Google from '@auth/core/providers/google'
 import { db } from './db.js'
+import { inviteAllows } from './invite.js'
 
 declare module '@auth/core/types' {
   interface Session {
@@ -43,35 +44,56 @@ async function profileIdForSignIn(email: string, name?: string | null, image?: s
   throw new Error('Could not create a profile with a unique username')
 }
 
-export const authConfig: AuthConfig = {
-  basePath: '/api/auth',
-  trustHost: true,
-  secret: process.env.AUTH_SECRET,
-  providers: [
-    Google({
-      clientId: process.env.AUTH_GOOGLE_ID,
-      clientSecret: process.env.AUTH_GOOGLE_SECRET,
-    }),
-  ],
-  session: { strategy: 'jwt', maxAge: 60 * 60 * 24 * 30 },
-  pages: { signIn: '/login', error: '/login' },
-  callbacks: {
-    async signIn({ user }) {
-      return Boolean(user.email) // Google always provides one; refuse anything that doesn't.
-    },
-    async jwt({ token, user }) {
-      // `user` is only present on the sign-in request.
-      if (user?.email) {
-        token.uid = await profileIdForSignIn(user.email, user.name, user.image)
-      }
-      return token
-    },
-    async session({ session, token }) {
-      if (token.uid) session.user.id = token.uid as string
-      return session
-    },
-  },
+async function hasProfile(email: string): Promise<boolean> {
+  const rows = await db()`SELECT 1 FROM profiles WHERE lower(email) = lower(${email}) LIMIT 1`
+  return rows.length > 0
 }
+
+/**
+ * Auth.js config. `inviteCode` is the code the sign-in page sent along (from a cookie);
+ * it only matters on Google's callback, when a new account is about to be created.
+ */
+export function makeAuthConfig(inviteCode?: string | null): AuthConfig {
+  return {
+    basePath: '/api/auth',
+    trustHost: true,
+    secret: process.env.AUTH_SECRET,
+    providers: [
+      Google({
+        clientId: process.env.AUTH_GOOGLE_ID,
+        clientSecret: process.env.AUTH_GOOGLE_SECRET,
+      }),
+    ],
+    session: { strategy: 'jwt', maxAge: 60 * 60 * 24 * 30 },
+    pages: { signIn: '/login', error: '/login' },
+    callbacks: {
+      async signIn({ user }) {
+        if (!user.email) return false // Google always provides one; refuse anything that doesn't.
+        // Invite check: off until INVITE_CODE is set; existing members never need a code.
+        const allowed = inviteAllows({
+          hasProfile: await hasProfile(user.email),
+          configured: process.env.INVITE_CODE,
+          provided: inviteCode,
+        })
+        return allowed ? true : '/login?error=invite'
+      },
+      async jwt({ token, user }) {
+        // `user` is only present on the sign-in request.
+        if (user?.email) {
+          token.uid = await profileIdForSignIn(user.email, user.name, user.image)
+        }
+        return token
+      },
+      async session({ session, token }) {
+        if (token.uid) session.user.id = token.uid as string
+        return session
+      },
+    },
+  }
+}
+
+/** Config for reading sessions, where no invite code is involved. */
+export const authConfig: AuthConfig = makeAuthConfig()
 
 export interface SessionUser {
   id: string
